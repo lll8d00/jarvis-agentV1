@@ -265,3 +265,23 @@ def test_model_copy_is_cut_on_a_whole_line():
     sent = j.for_model(text)
     assert len(sent) < len(text)
     assert all(line.endswith(" idea") for line in sent.split("\n")[:-1])
+
+
+def test_trim_history_keeps_whole_long_latest_turn():
+    msgs = [{"role": "user", "content": "start"}]
+    for i in range(15):
+        msgs.append({
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"id": str(i), "function": {"name": "list_tasks", "arguments": "{}"}}],
+        })
+        msgs.append({"role": "tool", "tool_call_id": str(i), "content": "result " + str(i)})
+    trimmed = j.trim_history(msgs)
+    assert trimmed[0]["role"] == "user"
+    assert trimmed[0]["content"] == "start"
+    assert len(trimmed) == len(msgs)
+
+
+def test_trim_history_short_history_unchanged():
+    msgs = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+    assert j.trim_history(msgs) == msgs

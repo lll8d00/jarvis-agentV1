@@ -43,10 +43,17 @@ def system_message():
 
 
 def trim_history(messages):
+    if len(messages) <= MAX_HISTORY:
+        return messages
     kept = messages[-MAX_HISTORY:]
-    # A history must not start with a tool result, so start at a user message
-    while kept and kept[0]["role"] != "user":
-        kept.pop(0)
+    # Start at a user message so tool calls stay paired with their tool results
+    for i, message in enumerate(kept):
+        if message.get("role") == "user":
+            return kept[i:]
+    # The latest user turn alone is longer than MAX_HISTORY — keep it whole
+    for i in range(len(messages) - 1, -1, -1):
+        if messages[i].get("role") == "user":
+            return messages[i:]
     return kept
 
 
