@@ -400,6 +400,7 @@ HELP_TEXT = """
 Jarvis commands
 ---------------
 /help   show this help
+/undo   restore the most recent backup (undoes your last change)
 
 Just talk naturally, for example:
   add a task: buy bread, due friday
@@ -415,6 +416,23 @@ this friday, next friday, or YYYY-MM-DD.
 
 Type quit (or press Ctrl+C) to exit.
 """
+def undo_last_change():
+    if not os.path.isdir(BACKUP_DIR):
+        return "No backups available to undo."
+    files = sorted(f for f in os.listdir(BACKUP_DIR) if f.endswith(".json"))
+    if not files:
+        return "No backups available to undo."
+    latest = os.path.join(BACKUP_DIR, files[-1])
+    try:
+        with open(latest, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as error:
+        return f"Error: could not read backup ({error})."
+    temp_file = DATA_FILE + ".tmp"
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(temp_file, DATA_FILE)
+    return f"Undid last change (restored {files[-1]})."
 
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
@@ -440,6 +458,9 @@ def main():
             break
         if user_text.lower() in ("/help", "help", "?"):
             print(HELP_TEXT)
+            continue
+        if user_text.lower() in ("/undo", "undo"):
+            print(undo_last_change())
             continue
 
         messages.append({"role": "user", "content": user_text})

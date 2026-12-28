@@ -15,7 +15,9 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(j, "BACKUP_DIR", str(tmp_path / "backups"))
 
 def test_help_text_has_key_commands():
+
     assert "/help" in j.HELP_TEXT
+    assert "/undo" in j.HELP_TEXT
     assert "quit" in j.HELP_TEXT
     assert "due friday" in j.HELP_TEXT
 def test_parse_date_today():
@@ -222,3 +224,24 @@ def test_delete_idea_cancel_keeps_idea(monkeypatch):
     result = j.delete_idea(idea_id)
     assert "cancelled" in result.lower()
     assert len(j.load_data()["ideas"]) == 1
+
+def test_undo_restores_previous_state():
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "original", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "changed", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    result = j.undo_last_change()
+    assert "restored" in result.lower()
+    assert j.load_data()["tasks"][0]["text"] == "original"
+
+
+def test_undo_twice_is_idempotent():
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "x", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.undo_last_change()
+    first = j.load_data()
+    j.undo_last_change()
+    second = j.load_data()
+    assert first == second
+
+
+def test_undo_without_backups():
+    assert "no backups" in j.undo_last_change().lower()
