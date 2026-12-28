@@ -9,54 +9,11 @@ from config import (
     PROVIDERS, MAX_STEPS, MAX_HISTORY, MAX_TOOL_RESULT_CHARS, MAX_RETRIES,
     SHOW_USAGE, DEBUG,
 )
+from dates import parse_date, WEEKDAYS
 from storage import (
     load_data, save_data, cleanup_old_tasks, new_id, find_task, show, undo_last_change,
 )
 # ---------- storage ----------
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-
-
-def parse_date(text):
-    if not text:
-        return date.today().isoformat()
-    text = text.strip().lower()
-    today = date.today()
-    if text in ("today", "todays", "today's"):
-        return today.isoformat()
-    if text == "tomorrow":
-        return (today + timedelta(days=1)).isoformat()
-    if text == "yesterday":
-        return (today - timedelta(days=1)).isoformat()
-    add_week = False
-    if text.startswith("next "):
-        add_week = True
-        text = text[5:].strip()
-    elif text.startswith("this "):
-        text = text[5:].strip()
-    if text in WEEKDAYS:
-        target = WEEKDAYS.index(text)
-        days_ahead = (target - today.weekday()) % 7
-        if days_ahead == 0:
-            days_ahead = 7
-        if add_week:
-            days_ahead += 7
-        return (today + timedelta(days=days_ahead)).isoformat()
-    return date.fromisoformat(text).isoformat()
-
 
 # ---------- tools ----------
 
