@@ -128,7 +128,7 @@ def add_task(text, due=None):
 
 def list_tasks(only_undone=False, day=None):
     tasks = load_data()["tasks"]
-    if only_undone:
+    if only_undone is True or (isinstance(only_undone, str) and only_undone.lower() == "true"):
         tasks = [t for t in tasks if not t["done_at"]]
     if day:
         day = parse_date(day)
