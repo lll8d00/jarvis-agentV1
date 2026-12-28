@@ -1,0 +1,36 @@
+import os
+
+FOLDER = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(FOLDER, "jarvis_data.json")
+BACKUP_FILE = DATA_FILE + ".bak"
+BACKUP_DIR = os.path.join(FOLDER, "backups")
+BACKUP_KEEP = 7
+
+MAX_STEPS = 10
+MAX_HISTORY = 14
+MAX_TOOL_RESULT_CHARS = 1500
+MAX_RETRIES = 2
+SHOW_USAGE = False
+DEBUG = False
+
+PROVIDERS = [
+    {
+        "name": "openrouter",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "key_env": "OPENROUTER_API_KEY",
+        "models": [
+            "google/gemma-4-26b-a4b-it:free",
+            "recursive/flint-v1.1:free",
+            "nvidia/nemotron-3.5-lightning:free",
+        ],
+    },
+    {
+        "name": "groq",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "key_env": "GROQ_API_KEY",
+        "models": [
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+        ],
+    },
+]
