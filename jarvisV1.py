@@ -39,6 +39,8 @@ DATA_FILE = os.path.join(FOLDER, "jarvis_data.json")
 BACKUP_FILE = DATA_FILE + ".bak"
 
 
+BACKUP_DIR = os.path.join(FOLDER, "backups")
+BACKUP_KEEP = 7
 # ---------- storage ----------
 
 def load_data():
@@ -60,8 +62,18 @@ def cleanup_old_tasks():
     return removed
 
 
+def make_dated_backup():
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    target = os.path.join(BACKUP_DIR, f"jarvis_data_{stamp}.json")
+    shutil.copy(DATA_FILE, target)
+    files = sorted(os.listdir(BACKUP_DIR))
+    for old in files[:-BACKUP_KEEP]:
+        os.remove(os.path.join(BACKUP_DIR, old))
+
 def save_data(data):
     if os.path.exists(DATA_FILE):
+        make_dated_backup()
         shutil.copy(DATA_FILE, BACKUP_FILE)
     temp_file = DATA_FILE + ".tmp"
     with open(temp_file, "w", encoding="utf-8") as f:
