@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import time
 from datetime import date, datetime, timedelta
 
@@ -8,64 +7,25 @@ import requests
 
 from config import (
     PROVIDERS, MAX_STEPS, MAX_HISTORY, MAX_TOOL_RESULT_CHARS, MAX_RETRIES,
-    SHOW_USAGE, DEBUG, FOLDER, DATA_FILE, BACKUP_FILE, BACKUP_DIR, BACKUP_KEEP,
+    SHOW_USAGE, DEBUG,
+)
+from storage import (
+    load_data, save_data, cleanup_old_tasks, new_id, find_task, show, undo_last_change,
 )
 # ---------- storage ----------
 
-def load_data():
-    if not os.path.exists(DATA_FILE):
-        return {"next_id": 1, "tasks": [], "ideas": []}
-    with open(DATA_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
 
 
-def cleanup_old_tasks():
-    data = load_data()
-    limit = datetime.now() - timedelta(hours=24)
-    kept = [t for t in data["tasks"]
-            if not t["done_at"] or datetime.fromisoformat(t["done_at"]) > limit]
-    removed = len(data["tasks"]) - len(kept)
-    if removed:
-        data["tasks"] = kept
-        save_data(data)
-    return removed
 
 
-def make_dated_backup():
-    os.makedirs(BACKUP_DIR, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    target = os.path.join(BACKUP_DIR, f"jarvis_data_{stamp}.json")
-    shutil.copy(DATA_FILE, target)
-    files = sorted(os.listdir(BACKUP_DIR))
-    for old in files[:-BACKUP_KEEP]:
-        os.remove(os.path.join(BACKUP_DIR, old))
-
-def save_data(data):
-    if os.path.exists(DATA_FILE):
-        make_dated_backup()
-        shutil.copy(DATA_FILE, BACKUP_FILE)
-    temp_file = DATA_FILE + ".tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(temp_file, DATA_FILE)
 
 
-def new_id(data):
-    number = data["next_id"]
-    data["next_id"] += 1
-    return number
 
 
-def find_task(data, task_id):
-    for task in data["tasks"]:
-        if task["id"] == int(task_id):
-            return task
-    return None
 
 
-def show(task):
-    mark = "done" if task["done_at"] else "not done"
-    return f'#{task["id"]} {task["text"]} (due {task["due"]}, {mark})'
+
+
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
@@ -385,23 +345,6 @@ this friday, next friday, or YYYY-MM-DD.
 
 Type quit (or press Ctrl+C) to exit.
 """
-def undo_last_change():
-    if not os.path.isdir(BACKUP_DIR):
-        return "No backups available to undo."
-    files = sorted(f for f in os.listdir(BACKUP_DIR) if f.endswith(".json"))
-    if not files:
-        return "No backups available to undo."
-    latest = os.path.join(BACKUP_DIR, files[-1])
-    try:
-        with open(latest, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError) as error:
-        return f"Error: could not read backup ({error})."
-    temp_file = DATA_FILE + ".tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(temp_file, DATA_FILE)
-    return f"Undid last change (restored {files[-1]})."
 
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):

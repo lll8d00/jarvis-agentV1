@@ -5,14 +5,15 @@ from datetime import date, datetime, timedelta
 import pytest
 
 import jarvisV1 as j
+import config
 
 
 @pytest.fixture(autouse=True)
 def isolated_data(tmp_path, monkeypatch):
     data_file = tmp_path / "jarvis_data.json"
-    monkeypatch.setattr(j, "DATA_FILE", str(data_file))
-    monkeypatch.setattr(j, "BACKUP_FILE", str(data_file) + ".bak")
-    monkeypatch.setattr(j, "BACKUP_DIR", str(tmp_path / "backups"))
+    monkeypatch.setattr(config, "DATA_FILE", str(data_file))
+    monkeypatch.setattr(config, "BACKUP_FILE", str(data_file) + ".bak")
+    monkeypatch.setattr(config, "BACKUP_DIR", str(tmp_path / "backups"))
 
 def test_help_text_has_key_commands():
 
@@ -69,18 +70,18 @@ def test_save_and_load_roundtrip():
 def test_save_is_atomic_and_leaves_no_tmp():
     j.save_data({"next_id": 1, "tasks": [], "ideas": []})
     j.save_data({"next_id": 1, "tasks": [], "ideas": []})
-    assert os.path.exists(j.DATA_FILE)
-    assert not os.path.exists(j.DATA_FILE + ".tmp")
-    assert os.path.exists(j.BACKUP_FILE)
+    assert os.path.exists(config.DATA_FILE)
+    assert not os.path.exists(config.DATA_FILE + ".tmp")
+    assert os.path.exists(config.BACKUP_FILE)
 
 
 def test_dated_backups_retention_keeps_newest_seven():
     j.save_data({"next_id": 1, "tasks": [], "ideas": []})
-    os.makedirs(j.BACKUP_DIR, exist_ok=True)
+    os.makedirs(config.BACKUP_DIR, exist_ok=True)
     for i in range(10):
-        open(os.path.join(j.BACKUP_DIR, f"jarvis_data_20200101-0000{i:02d}-000000.json"), "w").close()
+        open(os.path.join(config.BACKUP_DIR, f"jarvis_data_20200101-0000{i:02d}-000000.json"), "w").close()
     j.save_data(j.load_data())
-    assert len(os.listdir(j.BACKUP_DIR)) == j.BACKUP_KEEP
+    assert len(os.listdir(config.BACKUP_DIR)) == config.BACKUP_KEEP
 
 
 def test_load_data_is_pure_read_no_cleanup():
