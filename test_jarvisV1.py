@@ -42,6 +42,9 @@ def test_parse_date_next_friday_is_one_week_later():
     next_friday = date.fromisoformat(j.parse_date("next friday"))
     assert (next_friday - this_friday).days == 7
 
+def test_parse_date_this_friday_equals_friday():
+    assert j.parse_date("this friday") == j.parse_date("friday")
+
 
 def test_parse_date_bad_raises_value_error():
     with pytest.raises(ValueError):

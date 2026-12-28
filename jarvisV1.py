@@ -116,6 +116,8 @@ def parse_date(text):
     if text.startswith("next "):
         add_week = True
         text = text[5:].strip()
+    elif text.startswith("this "):
+        text = text[5:].strip()
     if text in WEEKDAYS:
         target = WEEKDAYS.index(text)
         days_ahead = (target - today.weekday()) % 7
@@ -307,7 +309,8 @@ def system_message():
         "You are Jarvis, a warm and concise personal assistant. "
         f"Today is {today.strftime('%A')} {today.isoformat()}. "
         "Always use the tools for tasks and ideas; never invent them. "
-        "You can pass words like 'today', 'tomorrow', 'friday', or 'next friday' as the due date; Python converts them for you. "
+        "You can pass dates like 'today', 'tomorrow', 'friday', 'this friday', or 'next friday'; "
+        "Python converts them (friday/this friday = the coming Friday, next friday = the Friday after). "
         "When showing tasks or ideas, list every item the tool returned. "
         "Mention tasks overdue more than 3 days first."
     )}
