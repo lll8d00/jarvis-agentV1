@@ -6,10 +6,11 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-MODEL = "nvidia/nemotron-3.5-lightning:free"
+MODEL = "google/gemma-4-26b-a4b-it:free"
 MAX_STEPS = 10
 MAX_HISTORY = 30
 MAX_RETRIES = 3
+SHOW_USAGE = True
 
 # Keep the data next to this script, whatever folder you run it from
 FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -308,12 +309,23 @@ def call_model(messages, key):
             return None
 
         try:
-            return response.json()["choices"][0]["message"]
-        except (KeyError, IndexError, ValueError) as error:
+            body = response.json()
+        except ValueError as error:
             print("API problem: bad response:", error)
             return None
 
-    return None
+        if SHOW_USAGE:
+            usage = body.get("usage") or {}
+            print("[usage] prompt:", usage.get("prompt_tokens", "?"),
+                  "completion:", usage.get("completion_tokens", "?"),
+                  "total:", usage.get("total_tokens", "?"),
+                  "cost:", usage.get("cost", "?"))
+
+        try:
+            return body["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError) as error:
+            print("API problem: bad response:", error)
+            return None
 
 
 def main():
