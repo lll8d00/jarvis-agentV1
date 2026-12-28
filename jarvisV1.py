@@ -63,8 +63,10 @@ def cleanup_old_tasks():
 def save_data(data):
     if os.path.exists(DATA_FILE):
         shutil.copy(DATA_FILE, BACKUP_FILE)
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
+    temp_file = DATA_FILE + ".tmp"
+    with open(temp_file, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(temp_file, DATA_FILE)
 
 
 def new_id(data):

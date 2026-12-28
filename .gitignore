@@ -6,3 +6,4 @@ tasks.txt
 jarvis_data.json
 jarvis_data.json
 jarvis_data.json.bak
+*.tmp
