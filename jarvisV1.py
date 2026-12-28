@@ -11,10 +11,10 @@ PROVIDERS = [
         "name": "openrouter",
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "key_env": "OPENROUTER_API_KEY",
-        "models": [
-            "nvidia/nemotron-3.5-lightning:free",
+                "models": [
             "google/gemma-4-26b-a4b-it:free",
             "recursive/flint-v1.1:free",
+            "nvidia/nemotron-3.5-lightning:free",
         ],
     },
     {
