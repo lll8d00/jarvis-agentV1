@@ -6,12 +6,21 @@ from datetime import datetime, timedelta
 import config
 
 
+def backup_files():
+    if not os.path.isdir(config.BACKUP_DIR):
+        return []
+    return sorted(
+        f for f in os.listdir(config.BACKUP_DIR)
+        if f.startswith("jarvis_data_") and f.endswith(".json")
+    )
+
+
 def make_dated_backup():
     os.makedirs(config.BACKUP_DIR, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     target = os.path.join(config.BACKUP_DIR, f"jarvis_data_{stamp}.json")
     shutil.copy(config.DATA_FILE, target)
-    files = sorted(os.listdir(config.BACKUP_DIR))
+    files = backup_files()
     for old in files[:-config.BACKUP_KEEP]:
         os.remove(os.path.join(config.BACKUP_DIR, old))
 
@@ -66,7 +75,7 @@ def show(task):
 def undo_last_change():
     if not os.path.isdir(config.BACKUP_DIR):
         return "No backups available to undo."
-    files = sorted(f for f in os.listdir(config.BACKUP_DIR) if f.endswith(".json"))
+    files = backup_files()
     if not files:
         return "No backups available to undo."
     latest = os.path.join(config.BACKUP_DIR, files[-1])

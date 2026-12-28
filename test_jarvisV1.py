@@ -285,3 +285,22 @@ def test_trim_history_keeps_whole_long_latest_turn():
 def test_trim_history_short_history_unchanged():
     msgs = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
     assert j.trim_history(msgs) == msgs
+
+def test_stray_file_in_backups_is_not_deleted():
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    os.makedirs(config.BACKUP_DIR, exist_ok=True)
+    stray = os.path.join(config.BACKUP_DIR, "aaa_stray.txt")
+    open(stray, "w").close()
+    for _ in range(10):
+        j.save_data(j.load_data())
+    assert os.path.exists(stray)
+
+
+def test_undo_ignores_non_backup_json():
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "original", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "changed", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    stray = os.path.join(config.BACKUP_DIR, "zzz_not_backup.json")
+    with open(stray, "w", encoding="utf-8") as f:
+        f.write('{"next_id": 99, "tasks": [{"id": 99, "text": "stray", "due": "2026-12-29", "done_at": null}], "ideas": []}')
+    j.undo_last_change()
+    assert j.load_data()["tasks"][0]["text"] == "original"
