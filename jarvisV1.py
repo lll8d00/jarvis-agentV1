@@ -168,6 +168,12 @@ def for_model(result):
     cut = result[:MAX_TOOL_RESULT_CHARS].rsplit("\n", 1)[0]
     return cut + "\n(List cut short. The user already sees the full list in the terminal.)"
     
+def handle_undo(messages):
+    result = undo_last_change()
+    if result.startswith("Undid"):
+        messages.clear()
+        return result + "\n(Chat history cleared so the undone change isn't remembered.)"
+    return result
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
         raise SystemExit("No API key found. Set OPENROUTER_API_KEY or GROQ_API_KEY first.")
@@ -194,7 +200,7 @@ def main():
             print(HELP_TEXT)
             continue
         if user_text.lower() in ("/undo", "undo"):
-            print(undo_last_change())
+            print(handle_undo(messages))
             continue
 
         messages.append({"role": "user", "content": user_text})

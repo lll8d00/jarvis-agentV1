@@ -304,3 +304,18 @@ def test_undo_ignores_non_backup_json():
         f.write('{"next_id": 99, "tasks": [{"id": 99, "text": "stray", "due": "2026-12-29", "done_at": null}], "ideas": []}')
     j.undo_last_change()
     assert j.load_data()["tasks"][0]["text"] == "original"
+
+def test_undo_clears_chat_history():
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "original", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "changed", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    messages = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+    out = j.handle_undo(messages)
+    assert "restored" in out.lower()
+    assert messages == []
+
+
+def test_undo_without_backups_keeps_history():
+    messages = [{"role": "user", "content": "hi"}]
+    out = j.handle_undo(messages)
+    assert "no backups" in out.lower()
+    assert len(messages) == 1
