@@ -23,15 +23,19 @@ def load_data():
     if not os.path.exists(DATA_FILE):
         return {"next_id": 1, "tasks": [], "ideas": []}
     with open(DATA_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    # Remove tasks that were finished more than 24 hours ago
+        return json.load(f)
+
+
+def cleanup_old_tasks():
+    data = load_data()
     limit = datetime.now() - timedelta(hours=24)
     kept = [t for t in data["tasks"]
             if not t["done_at"] or datetime.fromisoformat(t["done_at"]) > limit]
-    if len(kept) != len(data["tasks"]):
+    removed = len(data["tasks"]) - len(kept)
+    if removed:
         data["tasks"] = kept
         save_data(data)
-    return data
+    return removed
 
 
 def save_data(data):
@@ -317,7 +321,10 @@ def main():
     if not key:
         raise SystemExit("OPENROUTER_API_KEY is not set in this terminal.")
 
+    removed = cleanup_old_tasks()
     print("Jarvis is ready. Type 'quit' to exit.\n")
+    if removed:
+        print(f"(Cleaned up {removed} finished task(s) older than 24 hours.)")
     print(daily_briefing())
     messages = []
 
