@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import time
 from datetime import date, datetime, timedelta
 
 import requests
@@ -8,6 +9,7 @@ import requests
 MODEL = "nvidia/nemotron-3.5-lightning:free"
 MAX_STEPS = 10
 MAX_HISTORY = 30
+MAX_RETRIES = 3
 
 # Keep the data next to this script, whatever folder you run it from
 FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -168,7 +170,7 @@ def daily_briefing():
         if tasks:
             lines.append(title + ":")
             lines += ["  " + show(t) for t in tasks]
-    return "\n".join(lines) or "You're all caught up. Nothing left for today."
+    return "\nTOOLS = [".join(lines) or "You're all caught up. Nothing left for today."
 
 
 def add_idea(text):
@@ -270,19 +272,44 @@ def trim_history(messages):
 
 
 def call_model(messages, key):
-    try:
-        response = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers={"Authorization": "Bearer " + key},
-            json={"model": MODEL, "messages": [system_message()] + messages,
-                  "tools": TOOLS},
-            timeout=60,
-        )
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]
-    except (requests.RequestException, KeyError, IndexError, ValueError) as error:
-        print("API problem:", error)
-        return None
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            response = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": "Bearer " + key},
+                json={"model": MODEL, "messages": [system_message()] + messages,
+                      "tools": TOOLS},
+                timeout=60,
+            )
+        except requests.RequestException as error:
+            if attempt == MAX_RETRIES:
+                print("API problem:", error)
+                return None
+            wait = attempt * 2
+            print(f"Network problem ({error}), retrying in {wait}s...")
+            time.sleep(wait)
+            continue
+
+        if response.status_code == 429 or response.status_code >= 500:
+            if attempt == MAX_RETRIES:
+                print("API problem: status", response.status_code)
+                return None
+            wait = attempt * 2
+            print(f"API busy ({response.status_code}), retrying in {wait}s...")
+            time.sleep(wait)
+            continue
+
+        if response.status_code != 200:
+            print("API problem: status", response.status_code, response.text)
+            return None
+
+        try:
+            return response.json()["choices"][0]["message"]
+        except (KeyError, IndexError, ValueError) as error:
+            print("API problem: bad response:", error)
+            return None
+
+    return None
 
 
 def main():
