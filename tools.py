@@ -1,0 +1,173 @@
+import json
+from datetime import date, datetime
+
+from dates import parse_date
+from storage import (
+    load_data, save_data, new_id, find_task, show,
+)
+
+
+def add_task(text, due=None):
+    if not text.strip():
+        return "Error: task text is empty."
+    due = parse_date(due)
+    data = load_data()
+    task = {"id": new_id(data), "text": text.strip(), "due": due, "done_at": None}
+    data["tasks"].append(task)
+    save_data(data)
+    return "Added " + show(task)
+
+
+def list_tasks(only_undone=False, day=None):
+    tasks = load_data()["tasks"]
+    if only_undone is True or (isinstance(only_undone, str) and only_undone.lower() == "true"):
+        tasks = [t for t in tasks if not t["done_at"]]
+    if day:
+        day = parse_date(day)
+        tasks = [t for t in tasks if t["due"] == day]
+    tasks = sorted(tasks, key=lambda t: t["due"])
+    return "\n".join(show(t) for t in tasks) or "No matching tasks."
+
+
+def mark_done(task_id):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    if task["done_at"]:
+        return "That task is already done."
+    task["done_at"] = datetime.now().isoformat()
+    save_data(data)
+    return "Marked done: " + task["text"]
+
+
+def reschedule_task(task_id, due):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    task["due"] = parse_date(due)
+    save_data(data)
+    return "Moved " + show(task)
+
+
+def delete_task(task_id):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    try:
+        answer = input(f'Delete "{task["text"]}"? type y or n: ').strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        return "Deletion cancelled by user."
+    if answer != "y":
+        return "Deletion cancelled by user."
+    data["tasks"].remove(task)
+    save_data(data)
+    return "Deleted."
+
+
+def daily_briefing():
+    # Python does the date math, so the model cannot get it wrong
+    today = date.today()
+    groups = {"OVERDUE MORE THAN 3 DAYS": [], "OVERDUE 2-3 DAYS": [],
+              "NOT DONE YESTERDAY": [], "TODAY": []}
+    for t in load_data()["tasks"]:
+        if t["done_at"]:
+            continue
+        late = (today - date.fromisoformat(t["due"])).days
+        if late == 0:
+            groups["TODAY"].append(t)
+        elif late < 0:
+            continue
+        elif late == 1:
+            groups["NOT DONE YESTERDAY"].append(t)
+        elif late <= 3:
+            groups["OVERDUE 2-3 DAYS"].append(t)
+        else:
+            groups["OVERDUE MORE THAN 3 DAYS"].append(t)
+    lines = []
+    for title, tasks in groups.items():
+        if tasks:
+            lines.append(title + ":")
+            lines += ["  " + show(t) for t in tasks]
+    return "\n".join(lines) or "You're all caught up. Nothing left for today."
+
+
+def add_idea(text):
+    if not text.strip():
+        return "Error: idea is empty."
+    data = load_data()
+    data["ideas"].append({"id": new_id(data), "text": text.strip(),
+                          "created": date.today().isoformat()})
+    save_data(data)
+    return "Idea saved."
+
+
+def search_ideas(keyword=""):
+    found = [i for i in load_data()["ideas"]
+             if keyword.lower() in i["text"].lower()]
+    return "\n".join(f'#{i["id"]} [{i["created"]}] {i["text"]}'
+                     for i in found) or "No ideas found."
+
+
+def delete_idea(idea_id):
+    data = load_data()
+    idea = None
+    for item in data["ideas"]:
+        if item["id"] == int(idea_id):
+            idea = item
+            break
+    if not idea:
+        return f"Error: there is no idea #{idea_id}."
+    try:
+        answer = input(f'Delete idea "{idea["text"]}"? type y or n: ').strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        return "Deletion cancelled by user."
+    if answer != "y":
+        return "Deletion cancelled by user."
+    data["ideas"].remove(idea)
+    save_data(data)
+    return "Idea deleted."
+
+
+def tool(name, description, required=(), **params):
+    return {"type": "function", "function": {
+        "name": name,
+        "description": description,
+        "parameters": {"type": "object", "properties": params,
+                       "required": list(required)}}}
+
+
+TEXT = {"type": "string"}
+DAY = {"type": "string", "description": "Date as YYYY-MM-DD, or a word like today, tomorrow, or friday"}
+ID = {"type": "integer", "description": "The task's # number"}
+
+TOOLS = [
+    tool("add_task", "Add a task. Leave due empty for today.", ["text"], text=TEXT, due=DAY),
+    tool("list_tasks", "List tasks. only_undone shows unfinished ones; day filters by date.",
+         only_undone={"type": "boolean"}, day=DAY),
+    tool("mark_done", "Mark a task done.", ["task_id"], task_id=ID),
+    tool("reschedule_task", "Move a task to another date.", ["task_id", "due"], task_id=ID, due=DAY),
+    tool("delete_task", "Delete a task. The user confirms in the terminal.", ["task_id"], task_id=ID),
+    tool("daily_briefing", "Use when asked what to do today or what was missed."),
+    tool("add_idea", "Save an idea, keeping the user's own words.", ["text"], text=TEXT),
+    tool("search_ideas", "Find saved ideas. An empty keyword returns all of them.", keyword=TEXT),
+    tool("delete_idea", "Delete a saved idea. The user confirms in the terminal.", ["idea_id"], idea_id=ID),
+]
+
+# Only functions in this dictionary can ever be run by the model
+FUNCTIONS = {f.__name__: f for f in (
+    add_task, list_tasks, mark_done, reschedule_task, delete_task,
+    daily_briefing, add_idea, search_ideas, delete_idea)}
+
+
+def run_tool(call):
+    name = call["function"]["name"]
+    if name not in FUNCTIONS:
+        return "Error: unknown tool: " + name
+    try:
+        args = json.loads(call["function"].get("arguments") or "{}")
+        return FUNCTIONS[name](**args)
+    except Exception as error:
+        return f"Error: {error}"
