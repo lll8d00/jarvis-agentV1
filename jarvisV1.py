@@ -36,8 +36,7 @@ def system_message():
         f"Today is {today.strftime('%A')} {today.isoformat()}. "
         "Always use the tools for tasks and ideas; never invent them. "
         "You can pass dates like 'today', 'tomorrow', 'friday', 'this friday', or 'next friday'; "
-        "Python converts them (friday/this friday = the coming Friday, next friday = the Friday after). "
-        "When showing tasks or ideas, list every item the tool returned. "
+        "Python converts them (friday = the coming Friday, this friday = the coming Friday or today if today is Friday, next friday = the Friday after). "        "When showing tasks or ideas, list every item the tool returned. "
         "Mention tasks overdue more than 3 days first."
     )}
 

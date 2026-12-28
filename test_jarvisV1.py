@@ -49,7 +49,10 @@ def test_parse_date_next_friday_is_one_week_later():
     assert (next_friday - this_friday).days == 7
 
 def test_parse_date_this_friday_equals_friday():
-    assert j.parse_date("this friday") == j.parse_date("friday")
+    if date.today().weekday() == 4:
+        assert j.parse_date("this friday") == date.today().isoformat()
+    else:
+        assert j.parse_date("this friday") == j.parse_date("friday")
 
 
 def test_parse_date_bad_raises_value_error():
@@ -319,3 +322,16 @@ def test_undo_without_backups_keeps_history():
     out = j.handle_undo(messages)
     assert "no backups" in out.lower()
     assert len(messages) == 1
+
+def test_this_friday_on_a_friday_means_today(monkeypatch):
+    import dates
+
+    class FakeDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 25)
+
+    monkeypatch.setattr(dates, "date", FakeDate)
+    assert dates.parse_date("this friday") == "2026-12-25"
+    assert dates.parse_date("friday") == "2027-01-01"
+    assert dates.parse_date("next friday") == "2027-01-08"
