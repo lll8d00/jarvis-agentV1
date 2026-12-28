@@ -326,7 +326,7 @@ def call_model(messages):
     for provider in PROVIDERS:
         key = os.environ.get(provider["key_env"])
         if not key:
-            print(f"[{provider['name']}] no API key ({provider['key_env']}) — skipping.")
+            debug(f"[{provider['name']}] no API key ({provider['key_env']}) — skipping.")
             continue
         for model in provider["models"]:
             for attempt in range(1, MAX_RETRIES + 1):
@@ -343,38 +343,38 @@ def call_model(messages):
                 except requests.RequestException as error:
                     last_error = f"{provider['name']}/{model}: {error}"
                     if attempt == MAX_RETRIES:
-                        print(f"[{provider['name']}/{model}] network problem: {error} — trying next.")
+                        debug(f"[{provider['name']}/{model}] network problem: {error} — trying next.")
                         break
                     wait = attempt * 2
-                    print(f"[{provider['name']}/{model}] network problem, retrying in {wait}s...")
+                    debug(f"[{provider['name']}/{model}] network problem, retrying in {wait}s...")
                     time.sleep(wait)
                     continue
 
                 if response.status_code == 429:
                     last_error = f"{provider['name']}/{model}: 429"
-                    print(f"[{provider['name']}/{model}] busy (429) — trying next model/provider.")
+                    debug(f"[{provider['name']}/{model}] busy (429) — trying next model/provider.")
                     break
 
                 if response.status_code >= 500:
                     last_error = f"{provider['name']}/{model}: {response.status_code}"
                     if attempt == MAX_RETRIES:
-                        print(f"[{provider['name']}/{model}] server error {response.status_code} — trying next.")
+                        debug(f"[{provider['name']}/{model}] server error {response.status_code} — trying next.")
                         break
                     wait = attempt * 2
-                    print(f"[{provider['name']}/{model}] server error {response.status_code}, retrying in {wait}s...")
+                    debug(f"[{provider['name']}/{model}] server error {response.status_code}, retrying in {wait}s...")
                     time.sleep(wait)
                     continue
 
                 if response.status_code != 200:
                     last_error = f"{provider['name']}/{model}: {response.status_code}"
-                    print(f"[{provider['name']}/{model}] API error {response.status_code}: {response.text[:200]}")
+                    debug(f"[{provider['name']}/{model}] API error {response.status_code}: {response.text[:200]}")
                     break
 
                 try:
                     body = response.json()
                 except ValueError as error:
                     last_error = f"{provider['name']}/{model}: bad JSON"
-                    print(f"[{provider['name']}/{model}] bad JSON: {error} — trying next.")
+                    debug(f"[{provider['name']}/{model}] bad JSON: {error} — trying next.")
                     break
 
                 if SHOW_USAGE:
@@ -388,7 +388,7 @@ def call_model(messages):
                     return body["choices"][0]["message"]
                 except (KeyError, IndexError, TypeError) as error:
                     last_error = f"{provider['name']}/{model}: bad response shape"
-                    print(f"[{provider['name']}/{model}] bad response shape: {error} — trying next.")
+                    debug(f"[{provider['name']}/{model}] bad response shape: {error} — trying next.")
                     break
 
     print("All providers/models failed. Last error:", last_error)
@@ -434,8 +434,14 @@ def main():
                 break
 
             for call in tool_calls:
+                tool_name = call["function"]["name"]
+                result = run_tool(call)
+                short = str(result).replace("\n", " ")
+                if len(short) > 120:
+                    short = short[:120] + "..."
+                print(f"  [{tool_name}] {short}")
                 messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": run_tool(call)})
+                                 "content": result})
         else:
             print("Jarvis: stopped, too many tool steps.")
 
