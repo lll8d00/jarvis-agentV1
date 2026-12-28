@@ -143,6 +143,24 @@ this friday, next friday, or YYYY-MM-DD.
 Type quit (or press Ctrl+C) to exit.
 """
 
+READ_TOOLS = ("list_tasks", "search_ideas", "daily_briefing")
+
+
+def preview(tool_name, result):
+    if tool_name in READ_TOOLS:
+        return f"  [{tool_name}]\n{result}"
+    short = result.replace("\n", " ")
+    if len(short) > 120:
+        short = short[:120] + "..."
+    return f"  [{tool_name}] {short}"
+
+
+def for_model(result):
+    if len(result) <= MAX_TOOL_RESULT_CHARS:
+        return result
+    cut = result[:MAX_TOOL_RESULT_CHARS].rsplit("\n", 1)[0]
+    return cut + "\n(List cut short. The user already sees the full list in the terminal.)"
+    
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
         raise SystemExit("No API key found. Set OPENROUTER_API_KEY or GROQ_API_KEY first.")
@@ -191,15 +209,9 @@ def main():
             for call in tool_calls:
                 tool_name = call["function"]["name"]
                 result = run_tool(call)
-                short = str(result).replace("\n", " ")
-                if len(short) > 120:
-                    short = short[:120] + "..."
-                print(f"  [{tool_name}] {short}")
-                tool_content = result
-                if len(tool_content) > MAX_TOOL_RESULT_CHARS:
-                    tool_content = tool_content[:MAX_TOOL_RESULT_CHARS] + "... (truncated)"
+                print(preview(tool_name, result))
                 messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": tool_content})
+                                 "content": for_model(result)})
         else:
             print("Jarvis: stopped, too many tool steps.")
 

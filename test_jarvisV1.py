@@ -255,3 +255,13 @@ def test_trim_history_keeps_user_boundary():
     trimmed = j.trim_history(msgs)
     assert len(trimmed) <= j.MAX_HISTORY
     assert trimmed[0]["role"] == "user"
+def test_read_tool_is_shown_in_full():
+    text = "\n".join(f"#{i} idea" for i in range(300))
+    assert "#299 idea" in j.preview("search_ideas", text)
+
+
+def test_model_copy_is_cut_on_a_whole_line():
+    text = "\n".join(f"#{i} idea" for i in range(300))
+    sent = j.for_model(text)
+    assert len(sent) < len(text)
+    assert all(line.endswith(" idea") for line in sent.split("\n")[:-1])
