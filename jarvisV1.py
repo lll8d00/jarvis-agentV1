@@ -6,11 +6,32 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-MODEL = "google/gemma-4-26b-a4b-it:free"
+PROVIDERS = [
+    {
+        "name": "openrouter",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "key_env": "OPENROUTER_API_KEY",
+        "models": [
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-26b-a4b-it:free",
+            "recursive/flint-v1.1:free",
+        ],
+    },
+    {
+        "name": "groq",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "key_env": "GROQ_API_KEY",
+        "models": [
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+        ],
+    },
+]
 MAX_STEPS = 10
 MAX_HISTORY = 30
 MAX_RETRIES = 3
-SHOW_USAGE = True
+SHOW_USAGE = False
+DEBUG = False
 
 # Keep the data next to this script, whatever folder you run it from
 FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -255,6 +276,10 @@ def run_tool(call):
 
 
 # ---------- agent ----------
+def debug(*args):
+    if DEBUG:
+        print(*args)
+
 
 def system_message():
     today = date.today()
@@ -276,62 +301,82 @@ def trim_history(messages):
     return kept
 
 
-def call_model(messages, key):
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            response = requests.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers={"Authorization": "Bearer " + key},
-                json={"model": MODEL, "messages": [system_message()] + messages,
-                      "tools": TOOLS},
-                timeout=60,
-            )
-        except requests.RequestException as error:
-            if attempt == MAX_RETRIES:
-                print("API problem:", error)
-                return None
-            wait = attempt * 2
-            print(f"Network problem ({error}), retrying in {wait}s...")
-            time.sleep(wait)
+def call_model(messages):
+    last_error = None
+    for provider in PROVIDERS:
+        key = os.environ.get(provider["key_env"])
+        if not key:
+            debug(f"[{provider['name']}] no API key ({provider['key_env']}) — skipping.")
             continue
+        for model in provider["models"]:
+            for attempt in range(1, MAX_RETRIES + 1):
+                try:
+                    response = requests.post(
+                        provider["url"],
+                        headers={"Authorization": "Bearer " + key,
+                                 "Content-Type": "application/json"},
+                        json={"model": model,
+                              "messages": [system_message()] + messages,
+                              "tools": TOOLS},
+                        timeout=60,
+                    )
+                except requests.RequestException as error:
+                    last_error = f"{provider['name']}/{model}: {error}"
+                    if attempt == MAX_RETRIES:
+                        debug(f"[{provider['name']}/{model}] network problem: {error} — trying next.")
+                        break
+                    wait = attempt * 2
+                    debug(f"[{provider['name']}/{model}] network problem, retrying in {wait}s...")
+                    time.sleep(wait)
+                    continue
 
-        if response.status_code == 429 or response.status_code >= 500:
-            if attempt == MAX_RETRIES:
-                print("API problem: status", response.status_code)
-                return None
-            wait = attempt * 2
-            print(f"API busy ({response.status_code}), retrying in {wait}s...")
-            time.sleep(wait)
-            continue
+                if response.status_code == 429:
+                    last_error = f"{provider['name']}/{model}: 429"
+                    debug(f"[{provider['name']}/{model}] busy (429) — trying next model/provider.")
+                    break
 
-        if response.status_code != 200:
-            print("API problem: status", response.status_code, response.text)
-            return None
+                if response.status_code >= 500:
+                    last_error = f"{provider['name']}/{model}: {response.status_code}"
+                    if attempt == MAX_RETRIES:
+                        debug(f"[{provider['name']}/{model}] server error {response.status_code} — trying next.")
+                        break
+                    wait = attempt * 2
+                    debug(f"[{provider['name']}/{model}] server error {response.status_code}, retrying in {wait}s...")
+                    time.sleep(wait)
+                    continue
 
-        try:
-            body = response.json()
-        except ValueError as error:
-            print("API problem: bad response:", error)
-            return None
+                if response.status_code != 200:
+                    last_error = f"{provider['name']}/{model}: {response.status_code}"
+                    debug(f"[{provider['name']}/{model}] API error {response.status_code}: {response.text[:200]}")
+                    break
 
-        if SHOW_USAGE:
-            usage = body.get("usage") or {}
-            print("[usage] prompt:", usage.get("prompt_tokens", "?"),
-                  "completion:", usage.get("completion_tokens", "?"),
-                  "total:", usage.get("total_tokens", "?"),
-                  "cost:", usage.get("cost", "?"))
+                try:
+                    body = response.json()
+                except ValueError as error:
+                    last_error = f"{provider['name']}/{model}: bad JSON"
+                    debug(f"[{provider['name']}/{model}] bad JSON: {error} — trying next.")
+                    break
 
-        try:
-            return body["choices"][0]["message"]
-        except (KeyError, IndexError, TypeError) as error:
-            print("API problem: bad response:", error)
-            return None
+                if SHOW_USAGE:
+                    usage = body.get("usage") or {}
+                    print(f"[usage/{provider['name']}] prompt:", usage.get("prompt_tokens", "?"),
+                          "completion:", usage.get("completion_tokens", "?"),
+                          "total:", usage.get("total_tokens", "?"),
+                          "cost:", usage.get("cost", "?"))
 
+                try:
+                    return body["choices"][0]["message"]
+                except (KeyError, IndexError, TypeError) as error:
+                    last_error = f"{provider['name']}/{model}: bad response shape"
+                    debug(f"[{provider['name']}/{model}] bad response shape: {error} — trying next.")
+                    break
+
+    print("All providers/models failed. Last error:", last_error)
+    return None
 
 def main():
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        raise SystemExit("OPENROUTER_API_KEY is not set in this terminal.")
+    if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
+        raise SystemExit("No API key found. Set OPENROUTER_API_KEY or GROQ_API_KEY first.")
 
     removed = cleanup_old_tasks()
     print("Jarvis is ready. Type 'quit' to exit.\n")
@@ -351,7 +396,7 @@ def main():
         messages.append({"role": "user", "content": user_text})
 
         for step in range(MAX_STEPS):
-            reply = call_model(messages, key)
+            reply = call_model(messages)
             if reply is None:
                 break
             tool_calls = reply.get("tool_calls") or []
