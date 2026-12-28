@@ -16,8 +16,10 @@ from tools import (
     daily_briefing, add_idea, search_ideas, delete_idea,
 )
 from storage import (
-    load_data, save_data, cleanup_old_tasks, new_id, find_task, show, undo_last_change,
+    load_data, save_data, cleanup_old_tasks, new_id, find_task, show,
+    undo_last_change, DataFileCorrupted, check_startup_data,
 )
+
 # ---------- storage ----------
 
 # ---------- tools ----------
@@ -176,6 +178,9 @@ def handle_undo(messages):
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
         raise SystemExit("No API key found. Set OPENROUTER_API_KEY or GROQ_API_KEY first.")
+
+    if not check_startup_data():
+        raise SystemExit("Jarvis cannot start: data file is unreadable and no usable backup exists.")
 
     removed = cleanup_old_tasks()
     print("Jarvis is ready. Type 'quit' to exit.\n")

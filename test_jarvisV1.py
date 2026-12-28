@@ -335,3 +335,26 @@ def test_this_friday_on_a_friday_means_today(monkeypatch):
     assert dates.parse_date("this friday") == "2026-12-25"
     assert dates.parse_date("friday") == "2027-01-01"
     assert dates.parse_date("next friday") == "2027-01-08"
+
+def test_load_data_corrupt_raises_clear_error():
+    with open(config.DATA_FILE, "w", encoding="utf-8") as f:
+        f.write("{not valid json")
+    with pytest.raises(j.DataFileCorrupted):
+        j.load_data()
+
+
+def test_startup_recovers_corrupt_file_from_backup(monkeypatch):
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "good", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "good2", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    with open(config.DATA_FILE, "w", encoding="utf-8") as f:
+        f.write("corrupt")
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
+    assert j.check_startup_data() is True
+    assert j.load_data()["tasks"][0]["text"] == "good"
+
+
+def test_startup_declines_restore(monkeypatch):
+    with open(config.DATA_FILE, "w", encoding="utf-8") as f:
+        f.write("corrupt")
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    assert j.check_startup_data() is False

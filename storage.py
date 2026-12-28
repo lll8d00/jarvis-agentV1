@@ -4,6 +4,8 @@ import shutil
 from datetime import datetime, timedelta
 
 import config
+class DataFileCorrupted(Exception):
+    pass
 
 
 def backup_files():
@@ -28,8 +30,11 @@ def make_dated_backup():
 def load_data():
     if not os.path.exists(config.DATA_FILE):
         return {"next_id": 1, "tasks": [], "ideas": []}
-    with open(config.DATA_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(config.DATA_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as error:
+        raise DataFileCorrupted(f"Data file is corrupted or unreadable: {error}")
 
 
 def save_data(data):
@@ -89,3 +94,23 @@ def undo_last_change():
         json.dump(data, f, indent=2, ensure_ascii=False)
     os.replace(temp_file, config.DATA_FILE)
     return f"Undid last change (restored {files[-1]})."
+
+def check_startup_data():
+    try:
+        load_data()
+        return True
+    except DataFileCorrupted as error:
+        print("Warning:", error)
+        try:
+            answer = input("Restore from the most recent backup? type y or n: ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            return False
+        if answer != "y":
+            return False
+        print(undo_last_change())
+        try:
+            load_data()
+            return True
+        except DataFileCorrupted:
+            print("Restore failed — no usable backup found.")
+            return False
