@@ -1,0 +1,218 @@
+import json
+import os
+from datetime import date, datetime, timedelta
+
+import pytest
+
+import jarvisV1 as j
+
+
+@pytest.fixture(autouse=True)
+def isolated_data(tmp_path, monkeypatch):
+    data_file = tmp_path / "jarvis_data.json"
+    monkeypatch.setattr(j, "DATA_FILE", str(data_file))
+    monkeypatch.setattr(j, "BACKUP_FILE", str(data_file) + ".bak")
+    monkeypatch.setattr(j, "BACKUP_DIR", str(tmp_path / "backups"))
+
+
+def test_parse_date_today():
+    assert j.parse_date("today") == date.today().isoformat()
+
+
+def test_parse_date_tomorrow():
+    assert j.parse_date("tomorrow") == (date.today() + timedelta(days=1)).isoformat()
+
+
+def test_parse_date_empty_is_today():
+    assert j.parse_date("") == date.today().isoformat()
+
+
+def test_parse_date_iso_passthrough():
+    assert j.parse_date("2027-01-05") == "2027-01-05"
+
+
+def test_parse_date_weekday_is_coming_friday():
+    result = date.fromisoformat(j.parse_date("friday"))
+    assert result.weekday() == 4
+    assert 1 <= (result - date.today()).days <= 7
+
+
+def test_parse_date_next_friday_is_one_week_later():
+    this_friday = date.fromisoformat(j.parse_date("friday"))
+    next_friday = date.fromisoformat(j.parse_date("next friday"))
+    assert (next_friday - this_friday).days == 7
+
+
+def test_parse_date_bad_raises_value_error():
+    with pytest.raises(ValueError):
+        j.parse_date("not-a-date")
+
+
+def test_save_and_load_roundtrip():
+    data = {
+        "next_id": 2,
+        "tasks": [{"id": 1, "text": "task one", "due": "2026-12-29", "done_at": None}],
+        "ideas": [],
+    }
+    j.save_data(data)
+    assert j.load_data() == data
+
+
+def test_save_is_atomic_and_leaves_no_tmp():
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    assert os.path.exists(j.DATA_FILE)
+    assert not os.path.exists(j.DATA_FILE + ".tmp")
+    assert os.path.exists(j.BACKUP_FILE)
+
+
+def test_dated_backups_retention_keeps_newest_seven():
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    os.makedirs(j.BACKUP_DIR, exist_ok=True)
+    for i in range(10):
+        open(os.path.join(j.BACKUP_DIR, f"jarvis_data_20200101-0000{i:02d}-000000.json"), "w").close()
+    j.save_data(j.load_data())
+    assert len(os.listdir(j.BACKUP_DIR)) == j.BACKUP_KEEP
+
+
+def test_load_data_is_pure_read_no_cleanup():
+    old_done = (datetime.now() - timedelta(hours=25)).isoformat()
+    data = {
+        "next_id": 2,
+        "tasks": [{"id": 1, "text": "old done", "due": "2026-12-01", "done_at": old_done}],
+        "ideas": [],
+    }
+    j.save_data(data)
+    assert len(j.load_data()["tasks"]) == 1
+
+
+def test_cleanup_old_tasks_removes_only_old_done():
+    old_done = (datetime.now() - timedelta(hours=25)).isoformat()
+    recent_done = (datetime.now() - timedelta(hours=1)).isoformat()
+    data = {
+        "next_id": 4,
+        "tasks": [
+            {"id": 1, "text": "old done", "due": "2026-12-01", "done_at": old_done},
+            {"id": 2, "text": "recent done", "due": "2026-12-01", "done_at": recent_done},
+            {"id": 3, "text": "pending", "due": "2026-12-01", "done_at": None},
+        ],
+        "ideas": [],
+    }
+    j.save_data(data)
+    assert j.cleanup_old_tasks() == 1
+    texts = [t["text"] for t in j.load_data()["tasks"]]
+    assert texts == ["recent done", "pending"]
+
+
+def test_cleanup_old_tasks_nothing_to_remove():
+    j.add_task("recent task")
+    assert j.cleanup_old_tasks() == 0
+
+
+def test_daily_briefing_groups_and_excludes_done():
+    today = date.today()
+    data = {
+        "next_id": 6,
+        "tasks": [
+            {"id": 1, "text": "t-today", "due": today.isoformat(), "done_at": None},
+            {"id": 2, "text": "t-yesterday", "due": (today - timedelta(days=1)).isoformat(), "done_at": None},
+            {"id": 3, "text": "t-3d", "due": (today - timedelta(days=3)).isoformat(), "done_at": None},
+            {"id": 4, "text": "t-5d", "due": (today - timedelta(days=5)).isoformat(), "done_at": None},
+            {"id": 5, "text": "t-done", "due": today.isoformat(), "done_at": datetime.now().isoformat()},
+        ],
+        "ideas": [],
+    }
+    j.save_data(data)
+    brief = j.daily_briefing()
+    assert "TODAY:" in brief
+    assert "t-today" in brief
+    assert "NOT DONE YESTERDAY:" in brief
+    assert "t-yesterday" in brief
+    assert "OVERDUE 2-3 DAYS:" in brief
+    assert "t-3d" in brief
+    assert "OVERDUE MORE THAN 3 DAYS:" in brief
+    assert "t-5d" in brief
+    assert "t-done" not in brief
+    assert "\nTOOLS" not in brief
+
+
+def test_daily_briefing_empty_fallback():
+    assert "caught up" in j.daily_briefing().lower()
+
+
+def test_list_tasks_only_undone_string_false_is_ignored():
+    data = {
+        "next_id": 3,
+        "tasks": [
+            {"id": 1, "text": "alpha", "due": "2026-12-29", "done_at": None},
+            {"id": 2, "text": "beta", "due": "2026-12-29", "done_at": datetime.now().isoformat()},
+        ],
+        "ideas": [],
+    }
+    j.save_data(data)
+    out = j.list_tasks(only_undone="false")
+    assert "alpha" in out and "beta" in out
+    out_true = j.list_tasks(only_undone=True)
+    assert "alpha" in out_true
+    assert "beta" not in out_true
+
+
+def test_add_task_accepts_tomorrow_word():
+    result = j.add_task("smart date", "tomorrow")
+    expected = (date.today() + timedelta(days=1)).isoformat()
+    assert expected in result
+
+
+def test_add_task_rejects_empty_text():
+    assert "empty" in j.add_task("   ").lower()
+
+
+def test_reschedule_task_word():
+    j.add_task("move me")
+    tid = j.load_data()["tasks"][0]["id"]
+    result = j.reschedule_task(tid, "tomorrow")
+    assert "Moved" in result
+    assert j.load_data()["tasks"][0]["due"] == (date.today() + timedelta(days=1)).isoformat()
+
+
+def test_run_tool_unknown_tool():
+    call = {"id": "1", "function": {"name": "does_not_exist", "arguments": "{}"}}
+    assert "unknown tool" in j.run_tool(call).lower()
+
+
+def test_run_tool_bad_json():
+    call = {"id": "1", "function": {"name": "list_tasks", "arguments": "{not json"}}
+    assert "error" in j.run_tool(call).lower()
+
+
+def test_run_tool_add_and_list():
+    call_add = {"id": "1", "function": {"name": "add_task", "arguments": json.dumps({"text": "from test"})}}
+    assert "Added" in j.run_tool(call_add)
+    call_list = {"id": "2", "function": {"name": "list_tasks", "arguments": "{}"}}
+    assert "from test" in j.run_tool(call_list)
+
+
+def test_delete_task_cancel_keeps_task(monkeypatch):
+    j.add_task("to delete")
+    task_id = j.load_data()["tasks"][0]["id"]
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    result = j.delete_task(task_id)
+    assert "cancelled" in result.lower()
+    assert len(j.load_data()["tasks"]) == 1
+
+
+def test_delete_task_confirm_removes_task(monkeypatch):
+    j.add_task("to delete")
+    task_id = j.load_data()["tasks"][0]["id"]
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "y")
+    assert j.delete_task(task_id) == "Deleted."
+    assert j.load_data()["tasks"] == []
+
+
+def test_delete_idea_cancel_keeps_idea(monkeypatch):
+    j.add_idea("idea to delete")
+    idea_id = j.load_data()["ideas"][0]["id"]
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    result = j.delete_idea(idea_id)
+    assert "cancelled" in result.lower()
+    assert len(j.load_data()["ideas"]) == 1
