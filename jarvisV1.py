@@ -1,0 +1,287 @@
+import json
+import os
+import shutil
+from datetime import date, datetime, timedelta
+
+import requests
+
+MODEL = "nvidia/nemotron-3.5-lightning:free"
+MAX_STEPS = 6
+MAX_HISTORY = 30
+
+# Keep the data next to this script, whatever folder you run it from
+FOLDER = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(FOLDER, "jarvis_data.json")
+BACKUP_FILE = DATA_FILE + ".bak"
+
+
+# ---------- storage ----------
+
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return {"next_id": 1, "tasks": [], "ideas": []}
+    with open(DATA_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    # Remove tasks that were finished more than 24 hours ago
+    limit = datetime.now() - timedelta(hours=24)
+    kept = [t for t in data["tasks"]
+            if not t["done_at"] or datetime.fromisoformat(t["done_at"]) > limit]
+    if len(kept) != len(data["tasks"]):
+        data["tasks"] = kept
+        save_data(data)
+    return data
+
+
+def save_data(data):
+    if os.path.exists(DATA_FILE):
+        shutil.copy(DATA_FILE, BACKUP_FILE)
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def new_id(data):
+    number = data["next_id"]
+    data["next_id"] += 1
+    return number
+
+
+def find_task(data, task_id):
+    for task in data["tasks"]:
+        if task["id"] == int(task_id):
+            return task
+    return None
+
+
+def show(task):
+    mark = "done" if task["done_at"] else "not done"
+    return f'#{task["id"]} {task["text"]} (due {task["due"]}, {mark})'
+
+
+# ---------- tools ----------
+
+def add_task(text, due=None):
+    if not text.strip():
+        return "Error: task text is empty."
+    # fromisoformat raises an error if the date is not YYYY-MM-DD
+    due = date.fromisoformat(due).isoformat() if due else date.today().isoformat()
+    data = load_data()
+    task = {"id": new_id(data), "text": text.strip(), "due": due, "done_at": None}
+    data["tasks"].append(task)
+    save_data(data)
+    return "Added " + show(task)
+
+
+def list_tasks(only_undone=False, day=None):
+    tasks = load_data()["tasks"]
+    if only_undone:
+        tasks = [t for t in tasks if not t["done_at"]]
+    if day:
+        tasks = [t for t in tasks if t["due"] == day]
+    tasks = sorted(tasks, key=lambda t: t["due"])
+    return "\n".join(show(t) for t in tasks) or "No matching tasks."
+
+
+def mark_done(task_id):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    if task["done_at"]:
+        return "That task is already done."
+    task["done_at"] = datetime.now().isoformat()
+    save_data(data)
+    return "Marked done: " + task["text"]
+
+
+def reschedule_task(task_id, due):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    task["due"] = date.fromisoformat(due).isoformat()
+    save_data(data)
+    return "Moved " + show(task)
+
+
+def delete_task(task_id):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    answer = input(f'Delete "{task["text"]}"? type y or n: ').strip().lower()
+    if answer != "y":
+        return "Deletion cancelled by user."
+    data["tasks"].remove(task)
+    save_data(data)
+    return "Deleted."
+
+
+def daily_briefing():
+    # Python does the date math, so the model cannot get it wrong
+    today = date.today()
+    groups = {"OVERDUE MORE THAN 3 DAYS": [], "OVERDUE 2-3 DAYS": [],
+              "NOT DONE YESTERDAY": [], "TODAY": []}
+    for t in load_data()["tasks"]:
+        if t["done_at"]:
+            continue
+        late = (today - date.fromisoformat(t["due"])).days
+        if late == 0:
+            groups["TODAY"].append(t)
+        elif late < 0:
+            continue
+        elif late == 1:
+            groups["NOT DONE YESTERDAY"].append(t)
+        elif late <= 3:
+            groups["OVERDUE 2-3 DAYS"].append(t)
+        else:
+            groups["OVERDUE MORE THAN 3 DAYS"].append(t)
+    lines = []
+    for title, tasks in groups.items():
+        if tasks:
+            lines.append(title + ":")
+            lines += ["  " + show(t) for t in tasks]
+    return "\n".join(lines) or "You're all caught up. Nothing left for today."
+
+
+def add_idea(text):
+    if not text.strip():
+        return "Error: idea is empty."
+    data = load_data()
+    data["ideas"].append({"id": new_id(data), "text": text.strip(),
+                          "created": date.today().isoformat()})
+    save_data(data)
+    return "Idea saved."
+
+
+def search_ideas(keyword=""):
+    found = [i for i in load_data()["ideas"]
+             if keyword.lower() in i["text"].lower()]
+    return "\n".join(f'#{i["id"]} [{i["created"]}] {i["text"]}'
+                     for i in found) or "No ideas found."
+
+
+# ---------- tool descriptions for the model ----------
+
+def tool(name, description, required=(), **params):
+    return {"type": "function", "function": {
+        "name": name,
+        "description": description,
+        "parameters": {"type": "object", "properties": params,
+                       "required": list(required)}}}
+
+
+TEXT = {"type": "string"}
+DAY = {"type": "string", "description": "Date as YYYY-MM-DD"}
+ID = {"type": "integer", "description": "The task's # number"}
+
+TOOLS = [
+    tool("add_task", "Add a task. Leave due empty for today.", ["text"], text=TEXT, due=DAY),
+    tool("list_tasks", "List tasks. only_undone shows unfinished ones; day filters by date.",
+         only_undone={"type": "boolean"}, day=DAY),
+    tool("mark_done", "Mark a task done.", ["task_id"], task_id=ID),
+    tool("reschedule_task", "Move a task to another date.", ["task_id", "due"], task_id=ID, due=DAY),
+    tool("delete_task", "Delete a task. The user confirms in the terminal.", ["task_id"], task_id=ID),
+    tool("daily_briefing", "Use when asked what to do today or what was missed."),
+    tool("add_idea", "Save an idea, keeping the user's own words.", ["text"], text=TEXT),
+    tool("search_ideas", "Find saved ideas. An empty keyword returns all of them.", keyword=TEXT),
+]
+
+# Only functions in this dictionary can ever be run by the model
+FUNCTIONS = {f.__name__: f for f in (
+    add_task, list_tasks, mark_done, reschedule_task, delete_task,
+    daily_briefing, add_idea, search_ideas)}
+
+
+def run_tool(call):
+    name = call["function"]["name"]
+    if name not in FUNCTIONS:
+        return "Error: unknown tool: " + name
+    try:
+        args = json.loads(call["function"].get("arguments") or "{}")
+        return FUNCTIONS[name](**args)
+    except Exception as error:
+        return f"Error: {error}"
+
+
+# ---------- agent ----------
+
+def system_message():
+    today = date.today()
+    return {"role": "system", "content": (
+        "You are Jarvis, a warm and concise personal assistant. "
+        f"Today is {today.strftime('%A')} {today.isoformat()}. "
+        "Always use the tools for tasks and ideas; never invent them. "
+        "Turn words like 'tomorrow' or 'Friday' into YYYY-MM-DD. "
+        "When showing tasks or ideas, list every item the tool returned. "
+        "Mention tasks overdue more than 3 days first."
+    )}
+
+
+def trim_history(messages):
+    kept = messages[-MAX_HISTORY:]
+    # A history must not start with a tool result, so start at a user message
+    while kept and kept[0]["role"] != "user":
+        kept.pop(0)
+    return kept
+
+
+def call_model(messages, key):
+    try:
+        response = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": "Bearer " + key},
+            json={"model": MODEL, "messages": [system_message()] + messages,
+                  "tools": TOOLS},
+            timeout=60,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]
+    except (requests.RequestException, KeyError, IndexError, ValueError) as error:
+        print("API problem:", error)
+        return None
+
+
+def main():
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise SystemExit("OPENROUTER_API_KEY is not set in this terminal.")
+
+    print("Jarvis is ready. Type 'quit' to exit.\n")
+    print(daily_briefing())
+    messages = []
+
+    while True:
+        user_text = input("\nYou: ").strip()
+        if not user_text:
+            continue
+        if user_text.lower() in ("quit", "exit"):
+            print("Jarvis: Goodbye!")
+            break
+
+        messages.append({"role": "user", "content": user_text})
+
+        for step in range(MAX_STEPS):
+            reply = call_model(messages, key)
+            if reply is None:
+                break
+            tool_calls = reply.get("tool_calls") or []
+            message = {"role": "assistant", "content": reply.get("content") or ""}
+            if tool_calls:
+                message["tool_calls"] = tool_calls
+            messages.append(message)
+
+            if not tool_calls:
+                print("Jarvis:", message["content"])
+                break
+
+            for call in tool_calls:
+                messages.append({"role": "tool", "tool_call_id": call["id"],
+                                 "content": run_tool(call)})
+        else:
+            print("Jarvis: stopped, too many tool steps.")
+
+        messages = trim_history(messages)
+
+
+if __name__ == "__main__":
+    main()
