@@ -164,7 +164,10 @@ def delete_task(task_id):
     task = find_task(data, task_id)
     if not task:
         return f"Error: there is no task #{task_id}."
-    answer = input(f'Delete "{task["text"]}"? type y or n: ').strip().lower()
+    try:
+        answer = input(f'Delete "{task["text"]}"? type y or n: ').strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        return "Deletion cancelled by user."
     if answer != "y":
         return "Deletion cancelled by user."
     data["tasks"].remove(task)
@@ -224,7 +227,10 @@ def delete_idea(idea_id):
             break
     if not idea:
         return f"Error: there is no idea #{idea_id}."
-    answer = input(f'Delete idea "{idea["text"]}"? type y or n: ').strip().lower()
+    try:
+        answer = input(f'Delete idea "{idea["text"]}"? type y or n: ').strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        return "Deletion cancelled by user."
     if answer != "y":
         return "Deletion cancelled by user."
     data["ideas"].remove(idea)
@@ -386,7 +392,11 @@ def main():
     messages = []
 
     while True:
-        user_text = input("\nYou: ").strip()
+        try:
+            user_text = input("\nYou: ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nJarvis: Goodbye!")
+            break
         if not user_text:
             continue
         if user_text.lower() in ("quit", "exit"):
@@ -419,4 +429,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nJarvis: Goodbye!")
