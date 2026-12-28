@@ -187,6 +187,21 @@ def search_ideas(keyword=""):
     return "\n".join(f'#{i["id"]} [{i["created"]}] {i["text"]}'
                      for i in found) or "No ideas found."
 
+def delete_idea(idea_id):
+    data = load_data()
+    idea = None
+    for item in data["ideas"]:
+        if item["id"] == int(idea_id):
+            idea = item
+            break
+    if not idea:
+        return f"Error: there is no idea #{idea_id}."
+    answer = input(f'Delete idea "{idea["text"]}"? type y or n: ').strip().lower()
+    if answer != "y":
+        return "Deletion cancelled by user."
+    data["ideas"].remove(idea)
+    save_data(data)
+    return "Idea deleted."
 
 # ---------- tool descriptions for the model ----------
 
@@ -212,12 +227,13 @@ TOOLS = [
     tool("daily_briefing", "Use when asked what to do today or what was missed."),
     tool("add_idea", "Save an idea, keeping the user's own words.", ["text"], text=TEXT),
     tool("search_ideas", "Find saved ideas. An empty keyword returns all of them.", keyword=TEXT),
+    tool("delete_idea", "Delete a saved idea. The user confirms in the terminal.", ["idea_id"], idea_id=ID),
 ]
 
 # Only functions in this dictionary can ever be run by the model
 FUNCTIONS = {f.__name__: f for f in (
     add_task, list_tasks, mark_done, reschedule_task, delete_task,
-    daily_briefing, add_idea, search_ideas)}
+    daily_briefing, add_idea, search_ideas, delete_idea)}
 
 
 def run_tool(call):
