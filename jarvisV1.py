@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 import requests
 
 MODEL = "nvidia/nemotron-3.5-lightning:free"
-MAX_STEPS = 6
+MAX_STEPS = 10
 MAX_HISTORY = 30
 
 # Keep the data next to this script, whatever folder you run it from
@@ -56,14 +56,41 @@ def show(task):
     mark = "done" if task["done_at"] else "not done"
     return f'#{task["id"]} {task["text"]} (due {task["due"]}, {mark})'
 
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def parse_date(text):
+    if not text:
+        return date.today().isoformat()
+    text = text.strip().lower()
+    today = date.today()
+    if text in ("today", "todays", "today's"):
+        return today.isoformat()
+    if text == "tomorrow":
+        return (today + timedelta(days=1)).isoformat()
+    if text == "yesterday":
+        return (today - timedelta(days=1)).isoformat()
+    add_week = False
+    if text.startswith("next "):
+        add_week = True
+        text = text[5:].strip()
+    if text in WEEKDAYS:
+        target = WEEKDAYS.index(text)
+        days_ahead = (target - today.weekday()) % 7
+        if days_ahead == 0:
+            days_ahead = 7
+        if add_week:
+            days_ahead += 7
+        return (today + timedelta(days=days_ahead)).isoformat()
+    return date.fromisoformat(text).isoformat()
+
 
 # ---------- tools ----------
 
 def add_task(text, due=None):
     if not text.strip():
         return "Error: task text is empty."
-    # fromisoformat raises an error if the date is not YYYY-MM-DD
-    due = date.fromisoformat(due).isoformat() if due else date.today().isoformat()
+    due = parse_date(due)
     data = load_data()
     task = {"id": new_id(data), "text": text.strip(), "due": due, "done_at": None}
     data["tasks"].append(task)
@@ -76,6 +103,7 @@ def list_tasks(only_undone=False, day=None):
     if only_undone:
         tasks = [t for t in tasks if not t["done_at"]]
     if day:
+        day = parse_date(day)
         tasks = [t for t in tasks if t["due"] == day]
     tasks = sorted(tasks, key=lambda t: t["due"])
     return "\n".join(show(t) for t in tasks) or "No matching tasks."
@@ -98,7 +126,7 @@ def reschedule_task(task_id, due):
     task = find_task(data, task_id)
     if not task:
         return f"Error: there is no task #{task_id}."
-    task["due"] = date.fromisoformat(due).isoformat()
+    task["due"] = parse_date(due)
     save_data(data)
     return "Moved " + show(task)
 
@@ -171,7 +199,7 @@ def tool(name, description, required=(), **params):
 
 
 TEXT = {"type": "string"}
-DAY = {"type": "string", "description": "Date as YYYY-MM-DD"}
+DAY = {"type": "string", "description": "Date as YYYY-MM-DD, or a word like today, tomorrow, or friday"}
 ID = {"type": "integer", "description": "The task's # number"}
 
 TOOLS = [
@@ -211,7 +239,7 @@ def system_message():
         "You are Jarvis, a warm and concise personal assistant. "
         f"Today is {today.strftime('%A')} {today.isoformat()}. "
         "Always use the tools for tasks and ideas; never invent them. "
-        "Turn words like 'tomorrow' or 'Friday' into YYYY-MM-DD. "
+        "You can pass words like 'today', 'tomorrow', 'friday', or 'next friday' as the due date; Python converts them for you. "
         "When showing tasks or ideas, list every item the tool returned. "
         "Mention tasks overdue more than 3 days first."
     )}
