@@ -245,3 +245,12 @@ def test_undo_twice_is_idempotent():
 
 def test_undo_without_backups():
     assert "no backups" in j.undo_last_change().lower()
+
+def test_trim_history_keeps_user_boundary():
+    msgs = [{"role": "user", "content": "u0"}, {"role": "assistant", "content": "a0"}]
+    for i in range(1, 20):
+        msgs.append({"role": "user", "content": f"u{i}"})
+        msgs.append({"role": "assistant", "content": f"a{i}"})
+    trimmed = j.trim_history(msgs)
+    assert len(trimmed) <= j.MAX_HISTORY
+    assert trimmed[0]["role"] == "user"

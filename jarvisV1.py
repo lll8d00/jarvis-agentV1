@@ -28,7 +28,8 @@ PROVIDERS = [
     },
 ]
 MAX_STEPS = 10
-MAX_HISTORY = 30
+MAX_HISTORY = 14
+MAX_TOOL_RESULT_CHARS = 1500
 MAX_RETRIES = 2
 SHOW_USAGE = False
 DEBUG = False
@@ -486,8 +487,11 @@ def main():
                 if len(short) > 120:
                     short = short[:120] + "..."
                 print(f"  [{tool_name}] {short}")
+                tool_content = result
+                if len(tool_content) > MAX_TOOL_RESULT_CHARS:
+                    tool_content = tool_content[:MAX_TOOL_RESULT_CHARS] + "... (truncated)"
                 messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "content": result})
+                                 "content": tool_content})
         else:
             print("Jarvis: stopped, too many tool steps.")
 
