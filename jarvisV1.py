@@ -29,7 +29,7 @@ PROVIDERS = [
 ]
 MAX_STEPS = 10
 MAX_HISTORY = 30
-MAX_RETRIES = 3
+MAX_RETRIES = 2
 SHOW_USAGE = False
 DEBUG = False
 
@@ -324,7 +324,7 @@ def call_model(messages):
                         json={"model": model,
                               "messages": [system_message()] + messages,
                               "tools": TOOLS},
-                        timeout=60,
+                        timeout=20,
                     )
                 except requests.RequestException as error:
                     last_error = f"{provider['name']}/{model}: {error}"
