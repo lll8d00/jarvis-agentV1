@@ -14,7 +14,10 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(j, "BACKUP_FILE", str(data_file) + ".bak")
     monkeypatch.setattr(j, "BACKUP_DIR", str(tmp_path / "backups"))
 
-
+def test_help_text_has_key_commands():
+    assert "/help" in j.HELP_TEXT
+    assert "quit" in j.HELP_TEXT
+    assert "due friday" in j.HELP_TEXT
 def test_parse_date_today():
     assert j.parse_date("today") == date.today().isoformat()
 

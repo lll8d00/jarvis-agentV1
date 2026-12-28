@@ -396,6 +396,25 @@ def call_model(messages):
 
     print("All providers/models failed. Last error:", last_error)
     return None
+HELP_TEXT = """
+Jarvis commands
+---------------
+/help   show this help
+
+Just talk naturally, for example:
+  add a task: buy bread, due friday
+  what do I have today?
+  mark task 2 as done
+  move task 3 to tomorrow
+  delete task 5
+  idea: a photo series on night markets
+  what ideas did I have about photos?
+
+Dates you can say: today, tomorrow, yesterday, friday,
+this friday, next friday, or YYYY-MM-DD.
+
+Type quit (or press Ctrl+C) to exit.
+"""
 
 def main():
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
@@ -419,6 +438,9 @@ def main():
         if user_text.lower() in ("quit", "exit"):
             print("Jarvis: Goodbye!")
             break
+        if user_text.lower() in ("/help", "help", "?"):
+            print(HELP_TEXT)
+            continue
 
         messages.append({"role": "user", "content": user_text})
 
