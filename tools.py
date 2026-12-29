@@ -105,8 +105,10 @@ def add_idea(text):
 
 
 def search_ideas(keyword=""):
+    words = [w[:-1] if len(w) > 3 and w.endswith("s") else w
+             for w in keyword.lower().split()]
     found = [i for i in load_data()["ideas"]
-             if keyword.lower() in i["text"].lower()]
+             if all(w in i["text"].lower() for w in words)]
     return "\n".join(f'#{i["id"]} [{i["created"]}] {i["text"]}'
                      for i in found) or "No ideas found."
 

@@ -107,6 +107,7 @@ def check_startup_data():
             return False
         if answer != "y":
             return False
+        shutil.copy(config.DATA_FILE, config.DATA_FILE + ".corrupt")  # NEW
         print(undo_last_change())
         try:
             load_data()

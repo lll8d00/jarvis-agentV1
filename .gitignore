@@ -8,3 +8,4 @@ jarvis_data.json
 jarvis_data.json.bak
 *.tmp
 backups/
+*.corrupt

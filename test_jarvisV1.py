@@ -358,3 +358,8 @@ def test_startup_declines_restore(monkeypatch):
         f.write("corrupt")
     monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
     assert j.check_startup_data() is False
+
+def test_search_ideas_handles_plurals():
+    j.add_idea("a photo series on night markets")
+    assert "photo series" in j.search_ideas("photos")
+    assert "photo series" in j.search_ideas("market photo")
