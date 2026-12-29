@@ -77,9 +77,13 @@ def call_model(messages):
                         provider["url"],
                         headers={"Authorization": "Bearer " + key,
                                  "Content-Type": "application/json"},
-                        json={"model": model,
-                              "messages": [system_message()] + messages,
-                              "tools": TOOLS},
+                        json={
+                            "model": model,
+                            "messages": [system_message()] + messages,
+                            "tools": TOOLS,
+                            "temperature": 0.3,
+                            "max_tokens": 800,
+                        },
                         timeout=min(REQUEST_TIMEOUT, remaining),
                     )
                 except requests.RequestException as error:
@@ -232,13 +236,17 @@ def main():
             messages.append(message)
 
             if not tool_calls:
-                print("Jarvis:", message["content"])
+                if message["content"]:
+                    print("Jarvis:", message["content"])
+                else:
+                    print("Jarvis: (empty reply from the model — try again, or check max_tokens/rate limits)")
                 break
 
             for call in tool_calls:
                 tool_name = call["function"]["name"]
                 result = run_tool(call)
-                print(preview(tool_name, result))
+                if DEBUG:
+                    print(preview(tool_name, result))
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": for_model(result)})
         else:

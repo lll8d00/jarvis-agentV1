@@ -12,6 +12,7 @@ MAX_TOOL_RESULT_CHARS = 1500
 MAX_RETRIES = 2
 REQUEST_TIMEOUT = 20
 TOTAL_TIME_CAP = 45
+
 SHOW_USAGE = False
 DEBUG = False
 
@@ -31,8 +32,8 @@ PROVIDERS = [
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "key_env": "GROQ_API_KEY",
         "models": [
-            "openai/gpt-oss-120b",
             "openai/gpt-oss-20b",
+            "openai/gpt-oss-120b",
         ],
     },
 ]
