@@ -380,4 +380,24 @@ def test_call_model_gives_up_when_time_cap_reached(monkeypatch):
         return None
     monkeypatch.setattr(j.requests, "post", fake_post)
     assert j.call_model([{"role": "user", "content": "hi"}]) is None
-    assert called["post"] is False    
+    assert called["post"] is False  
+
+def test_save_data_keeps_old_file_if_replace_fails(monkeypatch):
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "keep me", "due": "2026-12-29", "done_at": None}], "ideas": []})
+
+    def boom(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        j.save_data({"next_id": 2, "tasks": [], "ideas": []})
+    assert j.load_data()["tasks"][0]["text"] == "keep me"
+
+
+def test_undo_picks_newest_of_three_backups():
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "v1", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "v2", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    j.save_data({"next_id": 2, "tasks": [{"id": 1, "text": "v3", "due": "2026-12-29", "done_at": None}], "ideas": []})
+    result = j.undo_last_change()
+    assert "restored" in result.lower()
+    assert j.load_data()["tasks"][0]["text"] == "v2"  
