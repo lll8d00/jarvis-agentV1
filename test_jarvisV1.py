@@ -363,3 +363,21 @@ def test_search_ideas_handles_plurals():
     j.add_idea("a photo series on night markets")
     assert "photo series" in j.search_ideas("photos")
     assert "photo series" in j.search_ideas("market photo")
+
+def test_call_model_gives_up_when_time_cap_reached(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(j, "PROVIDERS", [
+        {"name": "p", "url": "http://x", "key_env": "OPENROUTER_API_KEY", "models": ["m"]},
+    ])
+    clock = {"n": 0}
+    def fake_time():
+        clock["n"] += 1
+        return 0.0 if clock["n"] == 1 else 1000.0
+    monkeypatch.setattr(j.time, "time", fake_time)
+    called = {"post": False}
+    def fake_post(*a, **k):
+        called["post"] = True
+        return None
+    monkeypatch.setattr(j.requests, "post", fake_post)
+    assert j.call_model([{"role": "user", "content": "hi"}]) is None
+    assert called["post"] is False    

@@ -7,7 +7,7 @@ import requests
 
 from config import (
     PROVIDERS, MAX_STEPS, MAX_HISTORY, MAX_TOOL_RESULT_CHARS, MAX_RETRIES,
-    SHOW_USAGE, DEBUG,
+    REQUEST_TIMEOUT, TOTAL_TIME_CAP, SHOW_USAGE, DEBUG,
 )
 from dates import parse_date, WEEKDAYS
 from tools import (
@@ -60,6 +60,7 @@ def trim_history(messages):
 
 def call_model(messages):
     last_error = None
+    deadline = time.time() + TOTAL_TIME_CAP
     for provider in PROVIDERS:
         key = os.environ.get(provider["key_env"])
         if not key:
@@ -67,6 +68,10 @@ def call_model(messages):
             continue
         for model in provider["models"]:
             for attempt in range(1, MAX_RETRIES + 1):
+                remaining = deadline - time.time()
+                if remaining <= 1:
+                    print("Time cap reached — stopping this request.")
+                    return None
                 try:
                     response = requests.post(
                         provider["url"],
@@ -75,7 +80,7 @@ def call_model(messages):
                         json={"model": model,
                               "messages": [system_message()] + messages,
                               "tools": TOOLS},
-                        timeout=20,
+                        timeout=min(REQUEST_TIMEOUT, remaining),
                     )
                 except requests.RequestException as error:
                     last_error = f"{provider['name']}/{model}: {error}"
@@ -83,6 +88,9 @@ def call_model(messages):
                         debug(f"[{provider['name']}/{model}] network problem: {error} — trying next.")
                         break
                     wait = attempt * 2
+                    if deadline - time.time() <= wait:
+                        print("Time cap reached — stopping this request.")
+                        return None
                     debug(f"[{provider['name']}/{model}] network problem, retrying in {wait}s...")
                     time.sleep(wait)
                     continue
@@ -98,6 +106,9 @@ def call_model(messages):
                         debug(f"[{provider['name']}/{model}] server error {response.status_code} — trying next.")
                         break
                     wait = attempt * 2
+                    if deadline - time.time() <= wait:
+                        print("Time cap reached — stopping this request.")
+                        return None
                     debug(f"[{provider['name']}/{model}] server error {response.status_code}, retrying in {wait}s...")
                     time.sleep(wait)
                     continue
@@ -208,6 +219,7 @@ def main():
             continue
 
         messages.append({"role": "user", "content": user_text})
+        print("Jarvis is thinking...")
 
         for step in range(MAX_STEPS):
             reply = call_model(messages)
