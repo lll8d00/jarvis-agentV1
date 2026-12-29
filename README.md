@@ -1,12 +1,29 @@
 # Jarvis
 
-A terminal assistant for tasks and ideas, built as a part of a personal challenge to learn everything from git to ai Agents.
+A terminal assistant for tasks and ideas, built as part of a personal 15-day challenge to learn Git, GitHub, Python and AI agents from scratch.
 
 ## Features
 - Tasks with due dates and a daily briefing with overdue reminders
 - Save, search and delete ideas
 - Finished tasks are removed at startup after 24 hours
-- Backups, /undo, and fallback between AI providers
+- Backups, `/undo`, and automatic fallback between AI providers
+- 47 automated tests
+
+## Commands
+- `/help` — show help (instant, offline, no API call)
+- `/undo` — restore the most recent backup (undoes your last change)
+- `quit` or `exit` — leave the app (Ctrl+C also exits cleanly)
+
+## Example prompts
+- `add a task: buy bread, due friday`
+- `what do I have today?`
+- `mark task 2 as done`
+- `move task 3 to tomorrow`
+- `delete task 5`
+- `idea: a photo series on night markets`
+- `what ideas did I have about photos?`
+
+Dates you can say: `today`, `tomorrow`, `yesterday`, `friday`, `this friday`, `next friday`, or `YYYY-MM-DD`.
 
 ## Setup (Windows PowerShell)
 
@@ -17,25 +34,16 @@ pip install -r requirements.txt
 ```
 
 Set at least one of these environment variables: `OPENROUTER_API_KEY` or `GROQ_API_KEY`.
-Never put a key in the code or in this file. Reopen the terminal after setting one.
+Never put a key in the code or in this file.
 
-## Run
-
-```powershell
-python jarvisV1.py
-```
-
-## Test
+In PowerShell (the key is hidden while you paste):
 
 ```powershell
-python -m pytest -q
+$sec = Read-Host "Paste your API key (hidden) and press Enter" -AsSecureString
+$plain = [System.Net.NetworkCredential]::new("", $sec).Password
+[Environment]::SetEnvironmentVariable("OPENROUTER_API_KEY", $plain, "User")
 ```
 
-## Privacy
-Your messages, tasks and ideas can be sent to the AI provider.
+Use `GROQ_API_KEY` instead of `OPENROUTER_API_KEY` for Groq.
 
-## Known limits
-- `/undo` reverses only the last save
-- Restore tries only the newest backup
-- Slow requests show nothing while waiting
-- Some tests (atomic save, backup retention, double undo) are weak
+Reopen the terminal after setting one (a new terminal reads the saved value).
