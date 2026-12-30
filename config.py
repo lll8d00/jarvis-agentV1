@@ -5,6 +5,7 @@ DATA_FILE = os.path.join(FOLDER, "jarvis_data.json")
 BACKUP_FILE = DATA_FILE + ".bak"
 BACKUP_DIR = os.path.join(FOLDER, "backups")
 BACKUP_KEEP = 7
+LOG_FILE = os.path.join(FOLDER, "jarvis.log")
 
 MAX_STEPS = 10
 MAX_HISTORY = 14
