@@ -4,8 +4,8 @@ tasks_test.txt
 tasks.txt
 *.bak
 jarvis_data.json
-jarvis_data.json
 jarvis_data.json.bak
 *.tmp
 backups/
-*.corruptjarvis.log
+*.corrupt
+jarvis.log
