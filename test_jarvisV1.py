@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 import jarvisV1 as j
+import reminder
 import config
 
 
@@ -455,3 +456,10 @@ def test_idea_ids_reset_when_ideas_cleared():
     })
     j.add_idea("new idea")
     assert j.load_data()["ideas"][0]["id"] == 1
+
+def test_should_remind_true_for_today_header():
+    assert reminder.should_remind("TODAY:\n  #1 clean up my room (due 2026-12-31, not done)") is True
+
+
+def test_should_remind_false_for_caught_up():
+    assert reminder.should_remind("You're all caught up. Nothing left for today.") is False
