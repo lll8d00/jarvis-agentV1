@@ -150,6 +150,7 @@ Jarvis commands
 ---------------
 /help   show this help
 /undo   restore the most recent backup (undoes your last change)
+/today  show today's briefing instantly (no API call)
 
 Just talk naturally, for example:
   add a task: buy bread, due friday
@@ -217,6 +218,9 @@ def main():
             break
         if user_text.lower() in ("/help", "help", "?"):
             print(HELP_TEXT)
+            continue
+        if user_text.lower() == "/today":
+            print(daily_briefing())
             continue
         if user_text.lower() in ("/undo", "undo"):
             print(handle_undo(messages))
