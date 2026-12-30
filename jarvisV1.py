@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import time
 from datetime import date, datetime, timedelta
@@ -15,6 +16,7 @@ from tools import (
     add_task, list_tasks, mark_done, reschedule_task, delete_task,
     daily_briefing, add_idea, search_ideas, delete_idea,
 )
+from logsetup import setup_logging
 from storage import (
     load_data, save_data, cleanup_old_tasks, new_id, find_task, show,
     undo_last_change, DataFileCorrupted, check_startup_data,
@@ -137,12 +139,15 @@ def call_model(messages):
                           "cost:", usage.get("cost", "?"))
 
                 try:
-                    return body["choices"][0]["message"]
+                    message = body["choices"][0]["message"]
+                    logging.getLogger("jarvis").info("model %s/%s ok", provider["name"], model)
+                    return message
                 except (KeyError, IndexError, TypeError) as error:
                     last_error = f"{provider['name']}/{model}: bad response shape"
                     debug(f"[{provider['name']}/{model}] bad response shape: {error} — trying next.")
                     break
 
+    logging.getLogger("jarvis").warning("all providers failed: %s", last_error)
     print("All providers/models failed. Last error:", last_error)
     return None
 HELP_TEXT = """
@@ -199,6 +204,9 @@ def main():
     if not check_startup_data():
         raise SystemExit("Jarvis cannot start: data file is unreadable and no usable backup exists.")
 
+    setup_logging()
+    logger = logging.getLogger("jarvis")
+    logger.info("startup")
     removed = cleanup_old_tasks()
     print("Jarvis is ready. Type 'quit' to exit.\n")
     if removed:
@@ -210,6 +218,7 @@ def main():
         try:
             user_text = input("\nYou: ").strip()
         except (KeyboardInterrupt, EOFError):
+            logger.info("quit")
             print("\nJarvis: Goodbye!")
             break
         if not user_text:
@@ -218,6 +227,7 @@ def main():
             print(search_ideas(""))
             continue
         if user_text.lower() in ("quit", "exit"):
+            logger.info("quit")
             print("Jarvis: Goodbye!")
             break
         if user_text.lower() in ("/help", "help", "?"):
@@ -227,6 +237,7 @@ def main():
             print(daily_briefing())
             continue
         if user_text.lower() in ("/undo", "undo"):
+            logger.info("undo")
             print(handle_undo(messages))
             continue
 
@@ -253,6 +264,7 @@ def main():
             for call in tool_calls:
                 tool_name = call["function"]["name"]
                 result = run_tool(call)
+                logger.info("tool %s", tool_name)
                 if DEBUG:
                     print(preview(tool_name, result))
                 messages.append({"role": "tool", "tool_call_id": call["id"],

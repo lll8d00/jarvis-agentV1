@@ -14,6 +14,7 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_FILE", str(data_file))
     monkeypatch.setattr(config, "BACKUP_FILE", str(data_file) + ".bak")
     monkeypatch.setattr(config, "BACKUP_DIR", str(tmp_path / "backups"))
+    monkeypatch.setattr(config, "LOG_FILE", str(tmp_path / "jarvis.log"))
 
 def test_help_text_has_key_commands():
 
@@ -403,3 +404,12 @@ def test_undo_picks_newest_of_three_backups():
     result = j.undo_last_change()
     assert "restored" in result.lower()
     assert j.load_data()["tasks"][0]["text"] == "v2"  
+
+def test_setup_logging_writes_to_file(tmp_path, monkeypatch):
+    import logsetup
+    monkeypatch.setattr(config, "LOG_FILE", str(tmp_path / "jarvis.log"))
+    logger = logsetup.setup_logging()
+    logger.info("hello test")
+    for handler in logger.handlers:
+        handler.flush()
+    assert "hello test" in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
