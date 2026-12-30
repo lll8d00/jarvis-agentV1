@@ -151,6 +151,7 @@ Jarvis commands
 /help   show this help
 /undo   restore the most recent backup (undoes your last change)
 /today  show today's briefing instantly (no API call)
+/ideas  list all saved ideas instantly (no API call)
 
 Just talk naturally, for example:
   add a task: buy bread, due friday
@@ -212,6 +213,9 @@ def main():
             print("\nJarvis: Goodbye!")
             break
         if not user_text:
+            continue
+        if user_text.lower() == "/ideas":
+            print(search_ideas(""))
             continue
         if user_text.lower() in ("quit", "exit"):
             print("Jarvis: Goodbye!")

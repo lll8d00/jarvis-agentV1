@@ -12,6 +12,8 @@ A terminal assistant for tasks and ideas, built as part of a personal 15-day cha
 ## Commands
 - `/help` — show help (instant, offline, no API call)
 - `/undo` — restore the most recent backup (undoes your last change)
+- `/today` — show today's briefing instantly (no API call)
+- `/ideas` — list all saved ideas instantly (no API call)
 - `quit` or `exit` — leave the app (Ctrl+C also exits cleanly)
 
 ## Example prompts

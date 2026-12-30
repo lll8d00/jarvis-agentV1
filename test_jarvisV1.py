@@ -19,7 +19,8 @@ def test_help_text_has_key_commands():
 
     assert "/help" in j.HELP_TEXT
     assert "/undo" in j.HELP_TEXT
-    assert "/today" in j.HELP_TEXT   
+    assert "/today" in j.HELP_TEXT
+    assert "/ideas" in j.HELP_TEXT
     assert "quit" in j.HELP_TEXT
     assert "due friday" in j.HELP_TEXT
 def test_parse_date_today():
