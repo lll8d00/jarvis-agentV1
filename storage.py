@@ -59,6 +59,14 @@ def cleanup_old_tasks():
     return removed
 
 
+def next_task_id(data):
+    return max((t["id"] for t in data["tasks"]), default=0) + 1
+
+
+def next_idea_id(data):
+    return max((i["id"] for i in data["ideas"]), default=0) + 1
+
+
 def new_id(data):
     number = data["next_id"]
     data["next_id"] += 1
@@ -94,6 +102,18 @@ def undo_last_change():
         json.dump(data, f, indent=2, ensure_ascii=False)
     os.replace(temp_file, config.DATA_FILE)
     return f"Undid last change (restored {files[-1]})."
+
+def load_data():
+    if not os.path.exists(config.DATA_FILE):
+        return {"next_id": 1, "tasks": [], "ideas": []}
+    try:
+        with open(config.DATA_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as error:
+        raise DataFileCorrupted(f"Data file is corrupted or unreadable: {error}")
+    if not data["tasks"] and not data["ideas"]:
+        data["next_id"] = 1
+    return data
 
 def check_startup_data():
     try:

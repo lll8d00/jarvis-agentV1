@@ -4,6 +4,7 @@ from datetime import date, datetime
 from dates import parse_date
 from storage import (
     load_data, save_data, new_id, find_task, show,
+    next_task_id, next_idea_id, 
 )
 
 
@@ -12,7 +13,7 @@ def add_task(text, due=None):
         return "Error: task text is empty."
     due = parse_date(due)
     data = load_data()
-    task = {"id": new_id(data), "text": text.strip(), "due": due, "done_at": None}
+    task = {"id": next_task_id(data), "text": text.strip(), "due": due, "done_at": None}
     data["tasks"].append(task)
     save_data(data)
     return "Added " + show(task)
@@ -94,11 +95,23 @@ def daily_briefing():
     return "\n".join(lines) or "You're all caught up. Nothing left for today."
 
 
+def overdue_long_count():
+    today = date.today()
+    count = 0
+    for t in load_data()["tasks"]:
+        if t["done_at"]:
+            continue
+        late = (today - date.fromisoformat(t["due"])).days
+        if late >= 2:
+            count += 1
+    return count
+
+
 def add_idea(text):
     if not text.strip():
         return "Error: idea is empty."
     data = load_data()
-    data["ideas"].append({"id": new_id(data), "text": text.strip(),
+    data["ideas"].append({"id": next_idea_id(data), "text": text.strip(),
                           "created": date.today().isoformat()})
     save_data(data)
     return "Idea saved."

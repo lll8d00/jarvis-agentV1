@@ -413,3 +413,45 @@ def test_setup_logging_writes_to_file(tmp_path, monkeypatch):
     for handler in logger.handlers:
         handler.flush()
     assert "hello test" in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
+
+def test_greetings_list_has_multiple_options():
+    assert isinstance(j.GREETINGS, list)
+    assert len(j.GREETINGS) >= 3
+
+
+def test_overdue_long_count_only_counts_2plus_days():
+    today = date.today()
+    data = {
+        "next_id": 4,
+        "tasks": [
+            {"id": 1, "text": "long overdue", "due": (today - timedelta(days=3)).isoformat(), "done_at": None},
+            {"id": 2, "text": "yesterday", "due": (today - timedelta(days=1)).isoformat(), "done_at": None},
+            {"id": 3, "text": "today", "due": today.isoformat(), "done_at": None},
+        ],
+        "ideas": [],
+    }
+    j.save_data(data)
+    assert j.overdue_long_count() == 1
+
+
+def test_task_ids_reset_when_tasks_cleared_even_if_ideas_exist():
+    j.save_data({
+        "next_id": 42,
+        "tasks": [],
+        "ideas": [{"id": 4, "text": "an idea", "created": "2026-12-29"}],
+    })
+    assert "#1 " in j.add_task("first task")
+
+
+def test_new_task_gets_id_1_after_everything_empty():
+    j.save_data({"next_id": 42, "tasks": [], "ideas": []})
+    assert "#1 " in j.add_task("first")
+
+def test_idea_ids_reset_when_ideas_cleared():
+    j.save_data({
+        "next_id": 99,
+        "tasks": [{"id": 3, "text": "a task", "due": "2026-12-31", "done_at": None}],
+        "ideas": [],
+    })
+    j.add_idea("new idea")
+    assert j.load_data()["ideas"][0]["id"] == 1

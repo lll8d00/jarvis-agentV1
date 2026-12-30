@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 import os
 import time
 from datetime import date, datetime, timedelta
@@ -15,6 +16,7 @@ from tools import (
     TOOLS, FUNCTIONS, run_tool,
     add_task, list_tasks, mark_done, reschedule_task, delete_task,
     daily_briefing, add_idea, search_ideas, delete_idea,
+    overdue_long_count,
 )
 from logsetup import setup_logging
 from storage import (
@@ -150,6 +152,16 @@ def call_model(messages):
     logging.getLogger("jarvis").warning("all providers failed: %s", last_error)
     print("All providers/models failed. Last error:", last_error)
     return None
+GREETINGS = [
+    "Hey — good to see you. What can I help with?",
+    "Welcome back. What's on your mind?",
+    "Jarvis here. Ready when you are.",
+    "Hey there — let's get things done.",
+    "Hi! What shall we tackle today?",
+    "Good to see you. How can I help?",
+    "Hey, what's up? Tell me what to do.",
+    "Hello! What can I do for you?",
+]
 HELP_TEXT = """
 Jarvis commands
 ---------------
@@ -208,10 +220,13 @@ def main():
     logger = logging.getLogger("jarvis")
     logger.info("startup")
     removed = cleanup_old_tasks()
-    print("Jarvis is ready. Type 'quit' to exit.\n")
+    print(random.choice(GREETINGS))
+    print("(type /help for commands, or 'quit' to exit)\n")
     if removed:
         print(f"(Cleaned up {removed} finished task(s) older than 24 hours.)")
-    print(daily_briefing())
+    long_overdue = overdue_long_count()
+    if long_overdue:
+        print(f"⚠️  {long_overdue} task(s) more than 24 hours overdue. Type /today to see them.\n")
     messages = []
 
     while True:
