@@ -1,5 +1,7 @@
+import logging
 from tkinter import messagebox
 
+from logsetup import setup_logging
 from tools import daily_briefing
 
 
@@ -14,10 +16,14 @@ def should_remind(briefing):
 
 
 def main():
+    setup_logging()
+    logger = logging.getLogger("jarvis")
     briefing = daily_briefing()
     if should_remind(briefing):
+        logger.info("reminder shown")
         messagebox.showinfo("Jarvis reminder", briefing)
     else:
+        logger.info("reminder nothing to show")
         print("Nothing to remind today.")
 
 

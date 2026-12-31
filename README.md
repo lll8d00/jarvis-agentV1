@@ -49,3 +49,22 @@ $plain = [System.Net.NetworkCredential]::new("", $sec).Password
 Use `GROQ_API_KEY` instead of `OPENROUTER_API_KEY` for Groq.
 
 Reopen the terminal after setting one (a new terminal reads the saved value).
+
+## Reminders (Windows Task Scheduler)
+
+`reminder.py` shows a Windows popup with the daily briefing when something is due or overdue:
+
+```powershell
+python reminder.py
+```
+
+To run it automatically every day at 08:00, create the Task Scheduler task once:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "C:\Users\abdor\dev\ai-journey\day14\.venv\Scripts\pythonw.exe" -Argument "C:\Users\abdor\dev\ai-journey\day14\reminder.py" -WorkingDirectory "C:\Users\abdor\dev\ai-journey\day14"
+$trigger = New-ScheduledTaskTrigger -Daily -At "08:00"
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+Register-ScheduledTask -TaskName "JarvisReminder" -Action $action -Trigger $trigger -Settings $settings -Force
+```
+
+The popup appears only while the PC is on and you are logged in.
