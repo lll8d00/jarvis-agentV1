@@ -27,14 +27,7 @@ def make_dated_backup():
         os.remove(os.path.join(config.BACKUP_DIR, old))
 
 
-def load_data():
-    if not os.path.exists(config.DATA_FILE):
-        return {"next_id": 1, "tasks": [], "ideas": []}
-    try:
-        with open(config.DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError) as error:
-        raise DataFileCorrupted(f"Data file is corrupted or unreadable: {error}")
+
 
 
 def save_data(data):
