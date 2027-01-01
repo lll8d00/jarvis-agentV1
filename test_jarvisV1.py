@@ -623,3 +623,69 @@ def test_chat_turn_simple(monkeypatch):
     assert msgs[0]["content"] == "hello"
     assert msgs[1]["role"] == "assistant"
     assert msgs[1]["content"] == "hi there"
+
+def test_chat_turn_handles_multiple_tool_calls(monkeypatch):
+    import jarvisV1 as j
+
+    state = {"n": 0}
+
+    def fake_model(messages):
+        state["n"] += 1
+        if state["n"] == 1:
+            return {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {"id": "c1", "function": {"name": "add_task", "arguments": '{"text": "multi test task"}'}},
+                    {"id": "c2", "function": {"name": "add_idea", "arguments": '{"text": "multi test idea"}'}},
+                ],
+            }
+        return {"role": "assistant", "content": "Done both."}
+
+    monkeypatch.setattr(j, "call_model", fake_model)
+    msgs = []
+    reply = j.chat_turn(msgs, "do both")
+    assert reply == "Done both."
+    tool_msgs = [m for m in msgs if m.get("role") == "tool"]
+    assert len(tool_msgs) == 2
+    data = j.load_data()
+    assert any("multi test task" in t["text"] for t in data["tasks"])
+    assert any("multi test idea" in i["text"] for i in data["ideas"])
+
+
+def test_call_model_falls_back_on_429(monkeypatch):
+    import jarvisV1 as j
+
+    class R429:
+        status_code = 429
+        text = "rate limited"
+
+        def json(self):
+            return {}
+
+    class R200:
+        status_code = 200
+        text = "ok"
+
+        def json(self):
+            return {"choices": [{"message": {"role": "assistant", "content": "from model 2"}}]}
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setattr(j, "PROVIDERS", [
+        {"name": "p1", "url": "http://x", "key_env": "OPENROUTER_API_KEY", "models": ["m1"]},
+        {"name": "p2", "url": "http://y", "key_env": "OPENROUTER_API_KEY", "models": ["m2"]},
+    ])
+
+    calls = {"n": 0}
+
+    def fake_post(url, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return R429()
+        return R200()
+
+    monkeypatch.setattr(j.requests, "post", fake_post)
+    reply = j.call_model([{"role": "user", "content": "hi"}])
+    assert reply is not None
+    assert reply["content"] == "from model 2"
+    assert calls["n"] == 2   
