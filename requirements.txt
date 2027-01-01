@@ -2,3 +2,4 @@ requests
 pytest
 winotify
 streamlit
+pytest-cov

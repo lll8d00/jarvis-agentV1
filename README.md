@@ -105,3 +105,25 @@ Run the listener: `python ntfy_listener.py` (Ctrl+C stops it). Messages sent fro
 ## Web GUI (Streamlit)
 
 A local read-only dashboard: `streamlit run streamlit_app.py` → open http://localhost:8501. Shows task/done/idea counts, today's briefing, and the full task list. Requires `streamlit` (in requirements.txt). Stops with Ctrl+C in the terminal.
+
+## Architecture (full)
+
+- `config.py` — constants, providers, paths
+- `dates.py` — natural-language date parsing
+- `storage.py` — JSON storage, atomic saves, dated backups, cleanup, undo, corruption check
+- `tools.py` — tools (tasks, ideas, briefing, web search), schemas, whitelist dispatcher
+- `logsetup.py` — file logging to `jarvis.log`
+- `jarvisV1.py` — system prompt, provider fallback/retries, history trim, main loop, `chat_turn`
+- `reminder.py`, `reminder_state.py` — popup reminder with once-per-day dedupe
+- `notifier.py` — `winotify` toast with popup fallback
+- `runner.py` — background heartbeat at logon (Run key)
+- `ntfy_listener.py` — phone capture (ntfy topic poll, dedupe)
+- `streamlit_app.py` — local web GUI (dashboard, tasks, ideas, chat)
+- `agent.py` — Day 14 V0 plain-text agent (kept for history)
+- `test_jarvisV1.py` — 82 tests, 70% coverage
+
+## Background processes (start once per session)
+
+- Streamlit GUI: `streamlit run streamlit_app.py --server.port 8501` (leave running; browser at http://localhost:8501)
+- ntfy listener: `python ntfy_listener.py` (Ctrl+C to stop)
+- Runner: auto-starts at logon (Run key); `Start-Process ...\pythonw.exe -ArgumentList ...\runner.py` for manual
