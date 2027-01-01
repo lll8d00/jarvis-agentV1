@@ -81,3 +81,19 @@ Notifications appear as Windows toasts via `winotify`; if a toast fails, Jarvis 
 
 Start manually: `Start-Process "...\day14\.venv\Scripts\pythonw.exe" -ArgumentList "...\day14\runner.py" -WorkingDirectory "...\day14"`
 Stop: `Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process`
+
+## Phone capture (ntfy)
+
+`ntfy_listener.py` polls a private ntfy topic and adds each message as an idea.
+
+Setup once: create an unguessable topic (letters, digits, dashes) and store it in the `NTFY_TOPIC` environment variable (never in code):
+
+```powershell
+$sec = Read-Host "Paste your NTFY_TOPIC (hidden), then Enter" -AsSecureString
+$plain = [System.Net.NetworkCredential]::new("", $sec).Password
+[Environment]::SetEnvironmentVariable("NTFY_TOPIC", $plain, "User")
+```
+
+On the phone: install the **ntfy** app and subscribe to the same topic.
+
+Run the listener: `python ntfy_listener.py` (Ctrl+C stops it). Messages sent from the phone to that topic become ideas in Jarvis.
