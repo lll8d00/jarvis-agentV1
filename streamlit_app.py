@@ -85,14 +85,17 @@ if st.session_state.get("edit_id"):
         new_text = st.text_input("New text", value=task["text"], key=f"edit_text_{tid}")
         new_due = st.date_input("New due date", value=date.fromisoformat(task["due"]), key=f"edit_due_{tid}")
         if st.button("Save changes", key="edit_save"):
-            current = load_data()
-            for t in current["tasks"]:
-                if t["id"] == tid:
-                    t["text"] = new_text.strip()
-                    t["due"] = new_due.isoformat()
-            save_data(current)
-            st.session_state.pop("edit_id", None)
-            st.rerun()
+            if not new_text.strip():
+                st.warning("Task text cannot be empty.")
+            else:
+                current = load_data()
+                for t in current["tasks"]:
+                    if t["id"] == tid:
+                        t["text"] = new_text.strip()
+                        t["due"] = new_due.isoformat()
+                save_data(current)
+                st.session_state.pop("edit_id", None)
+                st.rerun()
         if st.button("Cancel edit", key="edit_cancel"):
             st.session_state.pop("edit_id", None)
             st.rerun()
