@@ -689,3 +689,126 @@ def test_call_model_falls_back_on_429(monkeypatch):
     assert reply is not None
     assert reply["content"] == "from model 2"
     assert calls["n"] == 2   
+
+def test_parse_date_yesterday():
+    assert j.parse_date("yesterday") == (date.today() - timedelta(days=1)).isoformat()
+
+
+def test_notifier_returns_toast(monkeypatch):
+    import notifier
+    import winotify
+
+    calls = {}
+
+    class FakeNotification:
+        def __init__(self, **kwargs):
+            calls.update(kwargs)
+
+        def show(self):
+            calls["shown"] = True
+
+    monkeypatch.setattr(winotify, "Notification", FakeNotification)
+    assert notifier.notify("T", "M") == "toast"
+    assert calls["shown"] is True
+    assert calls["title"] == "T"
+
+
+def test_notifier_falls_back_to_popup(monkeypatch):
+    import notifier
+    import winotify
+
+    class Boom:
+        def __init__(self, **kw):
+            raise RuntimeError("no toast")
+
+    monkeypatch.setattr(winotify, "Notification", Boom)
+    shown = []
+    monkeypatch.setattr(notifier.messagebox, "showinfo", lambda t, m: shown.append((t, m)))
+    assert notifier.notify("T", "M") == "popup"
+    assert shown == [("T", "M")]
+
+
+def test_chat_turn_api_none_returns_error(monkeypatch):
+    import jarvisV1 as jv
+    monkeypatch.setattr(jv, "call_model", lambda messages: None)
+    msgs = []
+    r = jv.chat_turn(msgs, "hello")
+    assert "API problem" in r
+    assert msgs == []
+
+
+def test_chat_turn_stops_after_max_steps(monkeypatch):
+    import jarvisV1 as jv
+
+    def fake(messages):
+        return {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"id": "x", "function": {"name": "list_tasks", "arguments": "{}"}}],
+        }
+
+    monkeypatch.setattr(jv, "call_model", fake)
+    r = jv.chat_turn([], "loop")
+    assert "too many tool steps" in r
+
+
+def test_undo_last_change_corrupt_backup():
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    files = sorted(os.listdir(config.BACKUP_DIR))
+    latest = os.path.join(config.BACKUP_DIR, files[-1])
+    with open(latest, "w", encoding="utf-8") as f:
+        f.write("not json")
+    out = j.undo_last_change()
+    assert "could not read backup" in out.lower()
+
+
+def test_ntfy_load_state_corrupt_returns_default():
+    import ntfy_listener as nl
+    with open(config.NTFY_STATE_FILE, "w", encoding="utf-8") as f:
+        f.write("{bad json")
+    assert nl.load_state() == {"seen": [], "since": None}
+
+
+def test_delete_task_eof_cancels(monkeypatch):
+    j.add_task("to delete")
+    tid = j.load_data()["tasks"][0]["id"]
+
+    def raise_eof(prompt=""):
+        raise EOFError()
+
+    monkeypatch.setattr("builtins.input", raise_eof)
+    assert "cancelled" in j.delete_task(tid).lower()
+
+
+def test_search_ideas_empty_returns_all():
+    j.add_idea("alpha idea")
+    j.add_idea("beta idea")
+    out = j.search_ideas("")
+    assert "alpha idea" in out and "beta idea" in out
+
+
+def _run_main_with(monkeypatch, capsys, inputs):
+    import jarvisV1 as jv
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+    def no_api(messages):
+        raise AssertionError("call_model should not be called for local commands")
+
+    monkeypatch.setattr(jv, "call_model", no_api)
+    it = iter(inputs)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(it))
+    jv.main()
+    return capsys.readouterr().out
+
+
+def test_main_help_and_quit_smoke(monkeypatch, capsys):
+    out = _run_main_with(monkeypatch, capsys, ["/help", "quit"])
+    assert "Jarvis commands" in out
+    assert "Goodbye" in out
+
+
+def test_main_today_and_ideas_local_commands(monkeypatch, capsys):
+    out = _run_main_with(monkeypatch, capsys, ["/today", "/ideas", "quit"])
+    assert "caught up" in out.lower()
+    assert "No ideas found." in out

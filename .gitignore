@@ -12,3 +12,4 @@ jarvis.log
 reminder_state.json
 runner_status.json
 ntfy_state.json
+.coverage
