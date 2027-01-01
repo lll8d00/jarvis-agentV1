@@ -891,3 +891,32 @@ def test_delete_idea_reloads_after_confirmation(monkeypatch):
     data = j.load_data()
     assert len(data["ideas"]) == 0
     assert any("concurrent task" in t["text"] for t in data["tasks"])
+
+def test_delete_task_reloads_after_confirmation(monkeypatch):
+    j.add_task("to delete")
+    tid = j.load_data()["tasks"][0]["id"]
+
+    def fake_input(prompt=""):
+        j.add_idea("concurrent idea")
+        return "y"
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    assert j.delete_task(tid) == "Deleted."
+    data = j.load_data()
+    assert len(data["tasks"]) == 0
+    assert any("concurrent idea" in i["text"] for i in data["ideas"])
+
+
+def test_delete_idea_reloads_after_confirmation(monkeypatch):
+    j.add_idea("to delete")
+    iid = j.load_data()["ideas"][0]["id"]
+
+    def fake_input(prompt=""):
+        j.add_task("concurrent task")
+        return "y"
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    assert j.delete_idea(iid) == "Idea deleted."
+    data = j.load_data()
+    assert len(data["ideas"]) == 0
+    assert any("concurrent task" in t["text"] for t in data["tasks"])
