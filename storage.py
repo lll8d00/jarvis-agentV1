@@ -27,17 +27,16 @@ def make_dated_backup():
         os.remove(os.path.join(config.BACKUP_DIR, old))
 
 
-
-
-
 def save_data(data):
-    if os.path.exists(config.DATA_FILE):
-        make_dated_backup()
-        shutil.copy(config.DATA_FILE, config.BACKUP_FILE)
-    temp_file = config.DATA_FILE + ".tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(temp_file, config.DATA_FILE)
+    from filelock import FileLock
+    with FileLock():
+        if os.path.exists(config.DATA_FILE):
+            make_dated_backup()
+            shutil.copy(config.DATA_FILE, config.BACKUP_FILE)
+        temp_file = config.DATA_FILE + ".tmp"
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(temp_file, config.DATA_FILE)
 
 
 def cleanup_old_tasks():

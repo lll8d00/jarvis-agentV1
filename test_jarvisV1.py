@@ -920,3 +920,27 @@ def test_delete_idea_reloads_after_confirmation(monkeypatch):
     data = j.load_data()
     assert len(data["ideas"]) == 0
     assert any("concurrent task" in t["text"] for t in data["tasks"])
+
+def test_filelock_acquire_and_release():
+    import filelock as fl
+    with fl.FileLock():
+        assert os.path.exists(fl.LOCK_FILE)
+    assert not os.path.exists(fl.LOCK_FILE)
+
+
+def test_filelock_timeout_when_held():
+    import filelock as fl
+    with open(fl.LOCK_FILE, "x") as f:
+        f.write("99999")
+    try:
+        with pytest.raises(fl.LockError):
+            with fl.FileLock(timeout=0.3):
+                pass
+    finally:
+        os.remove(fl.LOCK_FILE)
+
+
+def test_save_data_uses_lock_and_releases():
+    import filelock as fl
+    j.save_data({"next_id": 1, "tasks": [], "ideas": []})
+    assert not os.path.exists(fl.LOCK_FILE)
