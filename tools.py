@@ -1,4 +1,5 @@
 import json
+import config
 import requests
 from datetime import date, datetime
 
@@ -51,6 +52,18 @@ def mark_done(task_id):
     task["done_at"] = datetime.now().isoformat()
     save_data(data)
     return "Marked done: " + task["text"]
+
+
+def mark_undone(task_id):
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: there is no task #{task_id}."
+    if not task["done_at"]:
+        return "That task is already not done."
+    task["done_at"] = None
+    save_data(data)
+    return "Marked undone: " + task["text"]
 
 
 def reschedule_task(task_id, due):
@@ -227,6 +240,7 @@ TOOLS = [
     tool("add_task", "Add a task. Leave due empty for today.", ["text"], text=TEXT, due=DAY),
     tool("list_tasks", "List tasks. only_undone shows unfinished ones; day filters by date.",
          only_undone={"type": "boolean"}, day=DAY),
+    tool("mark_undone", "Mark a task as not done again.", ["task_id"], task_id=ID),  
     tool("mark_done", "Mark a task done.", ["task_id"], task_id=ID),
     tool("reschedule_task", "Move a task to another date.", ["task_id", "due"], task_id=ID, due=DAY),
     tool("delete_task", "Delete a task. The user confirms in the terminal.", ["task_id"], task_id=ID),
@@ -239,7 +253,7 @@ TOOLS = [
 
 # Only functions in this dictionary can ever be run by the model
 FUNCTIONS = {f.__name__: f for f in (
-    add_task, list_tasks, mark_done, reschedule_task, delete_task,
+    add_task, list_tasks, mark_done, mark_undone, reschedule_task, delete_task,
     daily_briefing, add_idea, search_ideas, delete_idea, search_web)}
 
 
@@ -249,6 +263,42 @@ def run_tool(call):
         return "Error: unknown tool: " + name
     try:
         args = json.loads(call["function"].get("arguments") or "{}")
-        return FUNCTIONS[name](**args)
+        result = FUNCTIONS[name](**args)
     except Exception as error:
         return f"Error: {error}"
+    if name in config.UNTRUSTED_TOOLS:
+        return f"{config.UNTRUSTED_OPEN}\n{result}\n{config.UNTRUSTED_CLOSE}"
+    return result
+
+
+def _untrusted_in_turn(messages):
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            return False
+        if config.UNTRUSTED_OPEN in (m.get("content") or ""):
+            return True
+    return False
+
+
+def confirm_mutation_if_untrusted(messages, call):
+    name = call["function"]["name"]
+    if name not in config.MUTATING_TOOLS_NEED_CONFIRM:
+        return True
+    if not _untrusted_in_turn(messages):
+        return True
+    try:
+        args = json.loads(call["function"].get("arguments") or "{}")
+    except Exception:
+        args = {}
+    summary = f"{name} {args}"
+    try:
+        ans = input(f"⚠️ Untrusted content in this turn. Confirm {summary}? y or n: ").strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        return False
+    return ans == "y"
+
+
+def run_tool_safe(call, messages):
+    if not confirm_mutation_if_untrusted(messages, call):
+        return "Declined — untrusted content was in this turn. Ask the user again directly."
+    return run_tool(call)

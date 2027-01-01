@@ -20,6 +20,10 @@ TOTAL_TIME_CAP = 45
 
 SHOW_USAGE = False
 DEBUG = False
+UNTRUSTED_OPEN = "<<UNTRUSTED>>"
+UNTRUSTED_CLOSE = "<</UNTRUSTED>>"
+UNTRUSTED_TOOLS = {"search_web", "search_ideas"}
+MUTATING_TOOLS_NEED_CONFIRM = {"add_task", "mark_done", "mark_undone", "reschedule_task", "add_idea"}
 
 PROVIDERS = [
         {
