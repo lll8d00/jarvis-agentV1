@@ -74,6 +74,10 @@ def delete_task(task_id):
         return "Deletion cancelled by user."
     if answer != "y":
         return "Deletion cancelled by user."
+    data = load_data()
+    task = find_task(data, task_id)
+    if not task:
+        return f"Error: task #{task_id} was already deleted while waiting for confirmation."
     data["tasks"].remove(task)
     save_data(data)
     return "Deleted."
@@ -194,6 +198,14 @@ def delete_idea(idea_id):
         return "Deletion cancelled by user."
     if answer != "y":
         return "Deletion cancelled by user."
+    data = load_data()
+    idea = None
+    for item in data["ideas"]:
+        if item["id"] == int(idea_id):
+            idea = item
+            break
+    if not idea:
+        return f"Error: idea #{idea_id} was already deleted while waiting for confirmation."
     data["ideas"].remove(idea)
     save_data(data)
     return "Idea deleted."
