@@ -7,6 +7,15 @@ from storage import (
     load_data, save_data, new_id, find_task, show,
     next_task_id, next_idea_id, 
 )
+from reminder_state import load_state as load_reminder_state, save_state as save_reminder_state
+
+
+def _clear_reminded(task_id):
+    state = load_reminder_state()
+    key = str(task_id)
+    if key in state:
+        del state[key]
+        save_reminder_state(state)
 
 
 def add_task(text, due=None):
@@ -17,6 +26,7 @@ def add_task(text, due=None):
     task = {"id": next_task_id(data), "text": text.strip(), "due": due, "done_at": None}
     data["tasks"].append(task)
     save_data(data)
+    _clear_reminded(task["id"])
     return "Added " + show(task)
 
 

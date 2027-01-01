@@ -853,3 +853,12 @@ def test_chat_turn_failure_rolls_back_to_before_user_message(monkeypatch):
     r = jv.chat_turn(msgs, "go")
     assert "API problem" in r
     assert msgs == [{"role": "assistant", "content": "earlier"}]
+
+def test_new_task_clears_stale_reminder_state():
+    import reminder_state as rs
+    rs.save_state({"1": date.today().isoformat()})
+    j.save_data({"next_id": 2, "tasks": [], "ideas": []})
+    result = j.add_task("fresh task")
+    assert "#1" in result
+    state = rs.load_state()
+    assert "1" not in state
