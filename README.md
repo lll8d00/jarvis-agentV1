@@ -101,3 +101,7 @@ Run the listener: `python ntfy_listener.py` (Ctrl+C stops it). Messages sent fro
 ## Web search
 
 `search_web(query)` uses the free DuckDuckGo Instant Answer API (no API key). The model can call it for facts outside your own tasks/ideas. Results may be empty for many queries — DuckDuckGo's instant-answer API only returns summaries for well-known topics.
+
+## Web GUI (Streamlit)
+
+A local read-only dashboard: `streamlit run streamlit_app.py` → open http://localhost:8501. Shows task/done/idea counts, today's briefing, and the full task list. Requires `streamlit` (in requirements.txt). Stops with Ctrl+C in the terminal.
