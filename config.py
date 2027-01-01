@@ -8,6 +8,8 @@ BACKUP_KEEP = 7
 LOG_FILE = os.path.join(FOLDER, "jarvis.log")
 STATE_FILE = os.path.join(FOLDER, "reminder_state.json")
 STATUS_FILE = os.path.join(FOLDER, "runner_status.json")
+NTFY_URL = "https://ntfy.sh"
+NTFY_STATE_FILE = os.path.join(FOLDER, "ntfy_state.json")
 
 MAX_STEPS = 10
 MAX_HISTORY = 14
