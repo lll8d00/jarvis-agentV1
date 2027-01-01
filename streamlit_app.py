@@ -2,7 +2,7 @@ from datetime import date
 import streamlit as st
 from jarvisV1 import chat_turn
 from storage import DataFileCorrupted, load_data, save_data, show
-from tools import add_task, daily_briefing, mark_done
+from tools import add_idea, add_task, daily_briefing, mark_done
 
 st.set_page_config(page_title="Jarvis", page_icon="🤖", layout="wide")
 st.title("Jarvis")
@@ -97,6 +97,42 @@ if st.session_state.get("edit_id"):
             st.session_state.pop("edit_id", None)
             st.rerun()
 
+st.divider()
+st.subheader("Ideas")
+
+with st.form("add_idea_form", clear_on_submit=True):
+    idea_text = st.text_input("New idea")
+    idea_submitted = st.form_submit_button("Save idea")
+    if idea_submitted:
+        if idea_text.strip():
+            add_idea(idea_text)
+            st.rerun()
+        else:
+            st.warning("Idea cannot be empty.")
+
+if not ideas:
+    st.info("No ideas yet.")
+else:
+    for i in ideas:
+        c1, c2 = st.columns([8, 1])
+        c1.write(f'#{i["id"]} [{i["created"]}] {i["text"]}')
+        if c2.button("Delete", key=f"delidea_{i['id']}"):
+            st.session_state["confirm_delete_idea"] = i["id"]
+            st.rerun()
+
+if st.session_state.get("confirm_delete_idea"):
+    iid = st.session_state["confirm_delete_idea"]
+    st.warning(f"Delete idea #{iid}?")
+    y, n = st.columns(2)
+    if y.button("Yes, delete idea", key="confirm_idea_yes"):
+        current = load_data()
+        current["ideas"] = [x for x in current["ideas"] if x["id"] != iid]
+        save_data(current)
+        st.session_state.pop("confirm_delete_idea", None)
+        st.rerun()
+    if n.button("Cancel idea delete", key="confirm_idea_no"):
+        st.session_state.pop("confirm_delete_idea", None)
+        st.rerun()
 st.divider()
 st.subheader("Chat with Jarvis")
 
