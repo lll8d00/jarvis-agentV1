@@ -70,3 +70,14 @@ Register-ScheduledTask -TaskName "JarvisReminder" -Action $action -Trigger $trig
 The popup appears only while the PC is on and you are logged in.
 Already-reminded tasks are skipped for the rest of the day (state is stored in `reminder_state.json`, which is gitignored).
 Notifications appear as Windows toasts via `winotify`; if a toast fails, Jarvis falls back to a popup dialog.
+
+## Background runner
+
+`runner.py` runs quietly at logon (Task Scheduler task `JarvisRunner`) and writes `runner_status.json` (heartbeat every 60s). Start/stop: `Start-ScheduledTask -TaskName "JarvisRunner"` / `Stop-ScheduledTask -TaskName "JarvisRunner"`.
+
+## Background runner
+
+`runner.py` writes a heartbeat to `runner_status.json` every 60s (gitignored). It starts at logon via the Windows Run key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, name `JarvisRunner`), since Task Scheduler registration is denied for this user.
+
+Start manually: `Start-Process "...\day14\.venv\Scripts\pythonw.exe" -ArgumentList "...\day14\runner.py" -WorkingDirectory "...\day14"`
+Stop: `Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process`

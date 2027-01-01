@@ -10,3 +10,4 @@ backups/
 *.corrupt
 jarvis.log
 reminder_state.json
+runner_status.json

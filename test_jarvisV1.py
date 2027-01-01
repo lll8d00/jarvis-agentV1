@@ -16,6 +16,7 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "BACKUP_FILE", str(data_file) + ".bak")
     monkeypatch.setattr(config, "BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setattr(config, "STATE_FILE", str(tmp_path / "reminder_state.json"))
+    monkeypatch.setattr(config, "STATUS_FILE", str(tmp_path / "runner_status.json"))
     monkeypatch.setattr(config, "LOG_FILE", str(tmp_path / "jarvis.log"))
 
 def test_help_text_has_key_commands():
@@ -554,3 +555,9 @@ def test_briefing_task_ids_returns_ids():
         "ideas": [],
     })
     assert j.briefing_task_ids() == [1, 2]
+
+def test_runner_write_status(tmp_path, monkeypatch):
+    import runner
+    monkeypatch.setattr(config, "STATUS_FILE", str(tmp_path / "runner_status.json"))
+    runner.write_status({"last_heartbeat": "2027-01-02T12:00:00"})
+    assert "last_heartbeat" in open(config.STATUS_FILE, encoding="utf-8").read()
