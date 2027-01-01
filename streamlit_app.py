@@ -1,7 +1,6 @@
 from datetime import date
-
 import streamlit as st
-
+from jarvisV1 import chat_turn
 from storage import DataFileCorrupted, load_data, save_data, show
 from tools import add_task, daily_briefing, mark_done
 
@@ -97,3 +96,27 @@ if st.session_state.get("edit_id"):
         if st.button("Cancel edit", key="edit_cancel"):
             st.session_state.pop("edit_id", None)
             st.rerun()
+
+st.divider()
+st.subheader("Chat with Jarvis")
+
+if "chat_messages" not in st.session_state:
+    st.session_state.chat_messages = []
+if "chat_display" not in st.session_state:
+    st.session_state.chat_display = []
+
+for m in st.session_state.chat_display:
+    with st.chat_message(m["role"]):
+        st.write(m["content"])
+
+prompt = st.chat_input("Ask Jarvis...")
+if prompt:
+    st.session_state.chat_display.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.write(prompt)
+    with st.chat_message("assistant"):
+        with st.spinner("Jarvis is thinking..."):
+            reply = chat_turn(st.session_state.chat_messages, prompt)
+        st.write(reply)
+    st.session_state.chat_display.append({"role": "assistant", "content": reply})
+    st.rerun()            

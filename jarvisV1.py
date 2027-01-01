@@ -290,6 +290,37 @@ def main():
 
         messages = trim_history(messages)
 
+def chat_turn(messages, user_text):
+    setup_logging()
+    logger = logging.getLogger("jarvis")
+    messages.append({"role": "user", "content": user_text})
+    final = None
+    for step in range(MAX_STEPS):
+        reply = call_model(messages)
+        if reply is None:
+            messages.pop()
+            return "API problem — check the terminal/log for details."
+        tool_calls = reply.get("tool_calls") or []
+        assistant_message = {"role": "assistant", "content": reply.get("content") or ""}
+        if tool_calls:
+            assistant_message["tool_calls"] = tool_calls
+        messages.append(assistant_message)
+        if not tool_calls:
+            final = assistant_message["content"]
+            logger.info("chat reply")
+            break
+        for call in tool_calls:
+            result = run_tool(call)
+            logger.info("tool %s", call["function"]["name"])
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call["id"],
+                "content": result,
+            })
+    else:
+        final = "(stopped — too many tool steps)"
+    return final
+
 
 if __name__ == "__main__":
     try:

@@ -611,3 +611,15 @@ def test_search_web_formats_response(monkeypatch):
 def test_search_web_empty_query():
     import tools
     assert "empty" in tools.search_web("   ").lower()
+
+
+def test_chat_turn_simple(monkeypatch):
+    import jarvisV1 as j
+    monkeypatch.setattr(j, "call_model", lambda messages: {"role": "assistant", "content": "hi there"})
+    msgs = []
+    reply = j.chat_turn(msgs, "hello")
+    assert reply == "hi there"
+    assert msgs[0]["role"] == "user"
+    assert msgs[0]["content"] == "hello"
+    assert msgs[1]["role"] == "assistant"
+    assert msgs[1]["content"] == "hi there"
