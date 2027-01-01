@@ -68,3 +68,4 @@ Register-ScheduledTask -TaskName "JarvisReminder" -Action $action -Trigger $trig
 ```
 
 The popup appears only while the PC is on and you are logged in.
+Already-reminded tasks are skipped for the rest of the day (state is stored in `reminder_state.json`, which is gitignored).
