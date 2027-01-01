@@ -464,3 +464,81 @@ def test_should_remind_true_for_today_header():
 
 def test_should_remind_false_for_caught_up():
     assert reminder.should_remind("You're all caught up. Nothing left for today.") is False
+
+
+def test_daily_briefing_skips_given_ids():
+    today = date.today()
+    j.save_data({
+        "next_id": 3,
+        "tasks": [
+            {"id": 1, "text": "alpha", "due": today.isoformat(), "done_at": None},
+            {"id": 2, "text": "beta", "due": today.isoformat(), "done_at": None},
+        ],
+        "ideas": [],
+    })
+    brief = j.daily_briefing(skip_ids=[1])
+    assert "alpha" not in brief
+    assert "beta" in brief
+
+
+def test_state_roundtrip():
+    import reminder_state as rs
+    state = {"1": "2026-12-31", "2": "2026-12-30"}
+    rs.save_state(state)
+    assert rs.load_state() == state
+
+
+def test_state_prune_removes_old():
+    import reminder_state as rs
+    pruned = rs.prune_state({"1": "2020-01-01", "2": date.today().isoformat()})
+    assert "1" not in pruned
+    assert "2" in pruned
+
+
+def test_mark_reminded_and_reminded_today():
+    import reminder_state as rs
+    state = rs.mark_reminded({}, [1, 2])
+    assert rs.reminded_today(state, 1) is True
+    assert rs.reminded_today(state, 2) is True
+    assert rs.reminded_today(state, 99) is False
+
+
+def test_state_load_missing_returns_empty():
+    import reminder_state as rs
+    assert rs.load_state() == {}
+
+
+def test_reminder_skips_already_reminded_task():
+    import reminder_state as rs
+    import reminder
+    today = date.today()
+    j.save_data({
+        "next_id": 2,
+        "tasks": [{"id": 1, "text": "only", "due": today.isoformat(), "done_at": None}],
+        "ideas": [],
+    })
+    state = rs.mark_reminded({}, [1])
+    today_ids = [k for k in state if rs.reminded_today(state, k)]
+    brief = j.daily_briefing(skip_ids=today_ids)
+    assert reminder.should_remind(brief) is False
+
+
+def test_reminder_main_marks_and_dedupes(monkeypatch):
+    import reminder
+    import reminder_state as rs
+    today = date.today()
+    j.save_data({
+        "next_id": 2,
+        "tasks": [{"id": 1, "text": "only", "due": today.isoformat(), "done_at": None}],
+        "ideas": [],
+    })
+    shown = []
+    monkeypatch.setattr(reminder.messagebox, "showinfo",
+                        lambda title, text: shown.append(text))
+    reminder.main()
+    assert len(shown) == 1
+    assert "only" in shown[0]
+    assert rs.reminded_today(rs.load_state(), 1) is True
+    shown.clear()
+    reminder.main()
+    assert shown == []

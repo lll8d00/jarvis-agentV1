@@ -16,8 +16,9 @@ from tools import (
     TOOLS, FUNCTIONS, run_tool,
     add_task, list_tasks, mark_done, reschedule_task, delete_task,
     daily_briefing, add_idea, search_ideas, delete_idea,
-    overdue_long_count,
+    overdue_long_count, briefing_task_ids,
 )
+
 from logsetup import setup_logging
 from storage import (
     load_data, save_data, cleanup_old_tasks, new_id, find_task, show,
@@ -209,7 +210,7 @@ def handle_undo(messages):
         messages.clear()
         return result + "\n(Chat history cleared so the undone change isn't remembered.)"
     return result
-def main():
+def main():  
     if not any(os.environ.get(p["key_env"]) for p in PROVIDERS):
         raise SystemExit("No API key found. Set OPENROUTER_API_KEY or GROQ_API_KEY first.")
 
