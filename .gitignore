@@ -9,3 +9,4 @@ jarvis_data.json.bak
 backups/
 *.corrupt
 jarvis.log
+reminder_state.json

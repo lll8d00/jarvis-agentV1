@@ -15,6 +15,7 @@ def isolated_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_FILE", str(data_file))
     monkeypatch.setattr(config, "BACKUP_FILE", str(data_file) + ".bak")
     monkeypatch.setattr(config, "BACKUP_DIR", str(tmp_path / "backups"))
+    monkeypatch.setattr(config, "STATE_FILE", str(tmp_path / "reminder_state.json"))
     monkeypatch.setattr(config, "LOG_FILE", str(tmp_path / "jarvis.log"))
 
 def test_help_text_has_key_commands():
