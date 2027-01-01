@@ -533,7 +533,7 @@ def test_reminder_main_marks_and_dedupes(monkeypatch):
         "ideas": [],
     })
     shown = []
-    monkeypatch.setattr(reminder.messagebox, "showinfo",
+    monkeypatch.setattr(reminder, "notify",
                         lambda title, text: shown.append(text))
     reminder.main()
     assert len(shown) == 1

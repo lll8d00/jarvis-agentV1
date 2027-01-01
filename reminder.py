@@ -1,7 +1,7 @@
 import logging
-from tkinter import messagebox
 
 from logsetup import setup_logging
+from notifier import notify
 from reminder_state import (
     load_state, save_state, prune_state, reminded_today, mark_reminded,
 )
@@ -26,7 +26,7 @@ def main():
     briefing = daily_briefing(skip_ids=today_ids)
     if should_remind(briefing):
         logger.info("reminder shown")
-        messagebox.showinfo("Jarvis reminder", briefing)
+        notify("Jarvis reminder", briefing)
         shown_ids = briefing_task_ids(skip_ids=today_ids)
         state = mark_reminded(state, shown_ids)
         save_state(state)
