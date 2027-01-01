@@ -1,8 +1,9 @@
+from datetime import date
+
 import streamlit as st
 
-from storage import DataFileCorrupted, load_data, show
-from tools import daily_briefing
-
+from storage import DataFileCorrupted, load_data, save_data, show
+from tools import add_task, daily_briefing, mark_done
 
 st.set_page_config(page_title="Jarvis", page_icon="🤖", layout="wide")
 st.title("Jarvis")
@@ -24,6 +25,20 @@ col3.metric("Ideas", len(ideas))
 
 st.divider()
 
+st.subheader("Add a task")
+with st.form("add_task_form", clear_on_submit=True):
+    text = st.text_input("Task text")
+    due = st.date_input("Due date", value=date.today())
+    submitted = st.form_submit_button("Add task")
+    if submitted:
+        if text.strip():
+            add_task(text, due.isoformat())
+            st.rerun()
+        else:
+            st.warning("Task text cannot be empty.")
+
+st.divider()
+
 st.subheader("Today's briefing")
 st.text(daily_briefing())
 
@@ -33,4 +48,52 @@ st.subheader("All tasks")
 if not tasks:
     st.info("No tasks yet.")
 else:
-    st.text("\n".join(show(t) for t in tasks))
+    for t in tasks:
+        c1, c2, c3, c4 = st.columns([6, 1, 1, 1])
+        c1.write(show(t))
+        if not t["done_at"]:
+            if c2.button("Done", key=f"done_{t['id']}"):
+                mark_done(t["id"])
+                st.rerun()
+        else:
+            c2.write("✅")
+        if c3.button("Delete", key=f"del_{t['id']}"):
+            st.session_state["confirm_delete"] = t["id"]
+            st.rerun()
+        if c4.button("Edit", key=f"edit_{t['id']}"):
+            st.session_state["edit_id"] = t["id"]
+            st.rerun()
+
+if st.session_state.get("confirm_delete"):
+    tid = st.session_state["confirm_delete"]
+    st.warning(f"Delete task #{tid}? This cannot be undone from the GUI.")
+    y, n = st.columns(2)
+    if y.button("Yes, delete", key="confirm_yes"):
+        current = load_data()
+        current["tasks"] = [x for x in current["tasks"] if x["id"] != tid]
+        save_data(current)
+        st.session_state.pop("confirm_delete", None)
+        st.rerun()
+    if n.button("Cancel", key="confirm_no"):
+        st.session_state.pop("confirm_delete", None)
+        st.rerun()
+
+if st.session_state.get("edit_id"):
+    tid = st.session_state["edit_id"]
+    task = next((t for t in load_data()["tasks"] if t["id"] == tid), None)
+    if task:
+        st.markdown(f"### Edit task #{tid}")
+        new_text = st.text_input("New text", value=task["text"], key=f"edit_text_{tid}")
+        new_due = st.date_input("New due date", value=date.fromisoformat(task["due"]), key=f"edit_due_{tid}")
+        if st.button("Save changes", key="edit_save"):
+            current = load_data()
+            for t in current["tasks"]:
+                if t["id"] == tid:
+                    t["text"] = new_text.strip()
+                    t["due"] = new_due.isoformat()
+            save_data(current)
+            st.session_state.pop("edit_id", None)
+            st.rerun()
+        if st.button("Cancel edit", key="edit_cancel"):
+            st.session_state.pop("edit_id", None)
+            st.rerun()
