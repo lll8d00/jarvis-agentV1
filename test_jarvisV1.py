@@ -542,3 +542,15 @@ def test_reminder_main_marks_and_dedupes(monkeypatch):
     shown.clear()
     reminder.main()
     assert shown == []
+
+def test_briefing_task_ids_returns_ids():
+    today = date.today()
+    j.save_data({
+        "next_id": 3,
+        "tasks": [
+            {"id": 1, "text": "alpha", "due": today.isoformat(), "done_at": None},
+            {"id": 2, "text": "beta", "due": today.isoformat(), "done_at": None},
+        ],
+        "ideas": [],
+    })
+    assert j.briefing_task_ids() == [1, 2]
