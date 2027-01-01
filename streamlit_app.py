@@ -1,6 +1,6 @@
 from datetime import date
 import streamlit as st
-from jarvisV1 import chat_turn
+from jarvisV1 import chat_turn, trim_history
 from storage import DataFileCorrupted, load_data, save_data, show
 from tools import add_idea, add_task, daily_briefing, mark_done
 
@@ -145,6 +145,7 @@ for m in st.session_state.chat_display:
     with st.chat_message(m["role"]):
         st.write(m["content"])
 
+
 prompt = st.chat_input("Ask Jarvis...")
 if prompt:
     st.session_state.chat_display.append({"role": "user", "content": prompt})
@@ -152,7 +153,15 @@ if prompt:
         st.write(prompt)
     with st.chat_message("assistant"):
         with st.spinner("Jarvis is thinking..."):
-            reply = chat_turn(st.session_state.chat_messages, prompt)
+            import builtins
+            original_input = builtins.input
+            builtins.input = lambda *args, **kwargs: "n"
+            try:
+                reply = chat_turn(st.session_state.chat_messages, prompt)
+            finally:
+                builtins.input = original_input
         st.write(reply)
     st.session_state.chat_display.append({"role": "assistant", "content": reply})
-    st.rerun()            
+    st.session_state.chat_messages = trim_history(st.session_state.chat_messages)
+    st.session_state.chat_display = st.session_state.chat_display[-40:]
+    st.rerun()

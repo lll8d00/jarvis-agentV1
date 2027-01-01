@@ -812,3 +812,44 @@ def test_main_today_and_ideas_local_commands(monkeypatch, capsys):
     out = _run_main_with(monkeypatch, capsys, ["/today", "/ideas", "quit"])
     assert "caught up" in out.lower()
     assert "No ideas found." in out
+
+
+def test_notifier_cleans_powershell_characters(monkeypatch):
+    import notifier
+    import winotify
+    seen = {}
+
+    class FakeNotification:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+        def show(self):
+            pass
+
+    monkeypatch.setattr(winotify, "Notification", FakeNotification)
+    notifier.notify("T", 'buy $(calc) `x` "@')
+    for bad in ("$", "`", '"'):
+        assert bad not in seen["msg"]
+
+def test_tools_schema_matches_functions():
+    import tools
+    schema_names = {t["function"]["name"] for t in tools.TOOLS}
+    assert schema_names == set(tools.FUNCTIONS.keys())
+
+
+def test_chat_turn_failure_rolls_back_to_before_user_message(monkeypatch):
+    import jarvisV1 as jv
+    calls = {"n": 0}
+
+    def fake(messages):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "a", "function": {"name": "list_tasks", "arguments": "{}"}}]}
+        return None
+
+    monkeypatch.setattr(jv, "call_model", fake)
+    msgs = [{"role": "assistant", "content": "earlier"}]
+    r = jv.chat_turn(msgs, "go")
+    assert "API problem" in r
+    assert msgs == [{"role": "assistant", "content": "earlier"}]

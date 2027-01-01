@@ -210,6 +210,7 @@ TOOLS = [
     tool("delete_task", "Delete a task. The user confirms in the terminal.", ["task_id"], task_id=ID),
     tool("daily_briefing", "Use when asked what to do today or what was missed."),
     tool("add_idea", "Save an idea, keeping the user's own words.", ["text"], text=TEXT),
+    tool("delete_idea", "Delete a saved idea. The user confirms in the terminal.", ["idea_id"], idea_id=ID),
     tool("search_ideas", "Find saved ideas. An empty keyword returns all of them.", keyword=TEXT),
     tool("search_web", "Search the web for facts, news or definitions. Use when the user asks about something outside their own data.", ["query"], query=TEXT),
 ]

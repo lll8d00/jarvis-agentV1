@@ -293,12 +293,13 @@ def main():
 def chat_turn(messages, user_text):
     setup_logging()
     logger = logging.getLogger("jarvis")
+    snapshot = len(messages)
     messages.append({"role": "user", "content": user_text})
     final = None
     for step in range(MAX_STEPS):
         reply = call_model(messages)
         if reply is None:
-            messages.pop()
+            del messages[snapshot:]
             return "API problem — check the terminal/log for details."
         tool_calls = reply.get("tool_calls") or []
         assistant_message = {"role": "assistant", "content": reply.get("content") or ""}

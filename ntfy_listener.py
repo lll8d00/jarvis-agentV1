@@ -55,17 +55,19 @@ def poll_once(topic):
     response = requests.get(f"{config.NTFY_URL}/{topic}/json", params=params, timeout=20)
     response.raise_for_status()
     messages = parse_lines(response.text)
-    seen = set(state.get("seen", []))
+    seen = list(state.get("seen", []))
+    seen_set = set(seen)
     added = []
     for m in messages:
-        if m["id"] in seen:
+        if m["id"] in seen_set:
             continue
         add_idea(m["message"])
-        seen.add(m["id"])
+        seen.append(m["id"])
+        seen_set.add(m["id"])
         added.append(m["message"])
     if messages:
         state["since"] = messages[-1]["id"]
-        state["seen"] = list(seen)[-100:]
+        state["seen"] = seen[-100:]
         save_state(state)
     return added
 
@@ -82,8 +84,8 @@ def main():
             try:
                 for text in poll_once(topic):
                     logger.info("ntfy idea: %s", text)
-            except requests.RequestException as e:
-                logger.warning("ntfy error: %s", e)
+            except Exception as e:
+                logger.warning("ntfy error: %s", type(e).__name__)
             time.sleep(POLL_SECONDS)
     except KeyboardInterrupt:
         print("ntfy listener stopped.")
