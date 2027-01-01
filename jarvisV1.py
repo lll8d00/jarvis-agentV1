@@ -14,14 +14,14 @@ from config import (
 from dates import parse_date, WEEKDAYS
 from tools import (
     TOOLS, FUNCTIONS, run_tool,
-    add_task, list_tasks, mark_done, reschedule_task, delete_task,
+    add_task, list_tasks, mark_done, mark_undone, reschedule_task, delete_task,
     daily_briefing, add_idea, search_ideas, delete_idea,
     overdue_long_count, briefing_task_ids,
 )
 
 from logsetup import setup_logging
 from storage import (
-    load_data, save_data, cleanup_old_tasks, new_id, find_task, show,
+    load_data, save_data, cleanup_old_tasks, find_task, show,
     undo_last_change, DataFileCorrupted, check_startup_data,
 )
 
