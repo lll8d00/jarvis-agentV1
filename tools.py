@@ -68,13 +68,13 @@ def delete_task(task_id):
     return "Deleted."
 
 
-def daily_briefing():
-    # Python does the date math, so the model cannot get it wrong
+def _briefing_groups(skip_ids=None):
     today = date.today()
+    skip = set(int(x) for x in (skip_ids or []))
     groups = {"OVERDUE MORE THAN 3 DAYS": [], "OVERDUE 2-3 DAYS": [],
               "NOT DONE YESTERDAY": [], "TODAY": []}
     for t in load_data()["tasks"]:
-        if t["done_at"]:
+        if t["done_at"] or t["id"] in skip:
             continue
         late = (today - date.fromisoformat(t["due"])).days
         if late == 0:
@@ -87,12 +87,22 @@ def daily_briefing():
             groups["OVERDUE 2-3 DAYS"].append(t)
         else:
             groups["OVERDUE MORE THAN 3 DAYS"].append(t)
+    return groups
+
+
+def daily_briefing(skip_ids=None):
+    groups = _briefing_groups(skip_ids)
     lines = []
     for title, tasks in groups.items():
         if tasks:
             lines.append(title + ":")
             lines += ["  " + show(t) for t in tasks]
     return "\n".join(lines) or "You're all caught up. Nothing left for today."
+
+
+def briefing_task_ids(skip_ids=None):
+    groups = _briefing_groups(skip_ids)
+    return [t["id"] for tasks in groups.values() for t in tasks]
 
 
 def overdue_long_count():
