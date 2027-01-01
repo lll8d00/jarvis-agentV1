@@ -587,3 +587,27 @@ def test_ntfy_poll_once_dedupes(monkeypatch):
     added2 = nl.poll_once("testtopic")
     assert added1 == ["from phone"]
     assert added2 == []
+
+def test_search_web_formats_response(monkeypatch):
+    import tools
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {
+                "AbstractText": "Python is a language.",
+                "AbstractURL": "https://python.org",
+                "RelatedTopics": [{"Text": "Python docs", "FirstURL": "https://docs.python.org"}],
+            }
+
+    monkeypatch.setattr(tools.requests, "get", lambda *a, **k: FakeResp())
+    out = tools.search_web("python")
+    assert "Python is a language." in out
+    assert "https://python.org" in out
+    assert "Python docs" in out
+
+
+def test_search_web_empty_query():
+    import tools
+    assert "empty" in tools.search_web("   ").lower()

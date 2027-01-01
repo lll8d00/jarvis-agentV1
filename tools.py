@@ -1,4 +1,5 @@
 import json
+import requests
 from datetime import date, datetime
 
 from dates import parse_date
@@ -127,6 +128,38 @@ def add_idea(text):
     return "Idea saved."
 
 
+def search_web(query):
+    query = query.strip()
+    if not query:
+        return "Error: empty search query."
+    try:
+        response = requests.get(
+            "https://api.duckduckgo.com/",
+            params={"q": query, "format": "json", "no_html": 1, "skip_disambig": 1},
+            timeout=15,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as error:
+        return f"Error: web search failed ({error})."
+    parts = []
+    if data.get("Answer"):
+        parts.append("Answer: " + data["Answer"])
+    if data.get("AbstractText"):
+        parts.append("Summary: " + data["AbstractText"])
+        if data.get("AbstractURL"):
+            parts.append("Source: " + data["AbstractURL"])
+    related = []
+    for t in (data.get("RelatedTopics") or [])[:5]:
+        if "Text" in t and "FirstURL" in t:
+            related.append(f"- {t['Text']} ({t['FirstURL']})")
+    if related:
+        parts.append("Related:\n" + "\n".join(related))
+    if not parts:
+        return "No results found for: " + query
+    return "\n".join(parts)
+
+
 def search_ideas(keyword=""):
     words = [w[:-1] if len(w) > 3 and w.endswith("s") else w
              for w in keyword.lower().split()]
@@ -178,13 +211,13 @@ TOOLS = [
     tool("daily_briefing", "Use when asked what to do today or what was missed."),
     tool("add_idea", "Save an idea, keeping the user's own words.", ["text"], text=TEXT),
     tool("search_ideas", "Find saved ideas. An empty keyword returns all of them.", keyword=TEXT),
-    tool("delete_idea", "Delete a saved idea. The user confirms in the terminal.", ["idea_id"], idea_id=ID),
+    tool("search_web", "Search the web for facts, news or definitions. Use when the user asks about something outside their own data.", ["query"], query=TEXT),
 ]
 
 # Only functions in this dictionary can ever be run by the model
 FUNCTIONS = {f.__name__: f for f in (
     add_task, list_tasks, mark_done, reschedule_task, delete_task,
-    daily_briefing, add_idea, search_ideas, delete_idea)}
+    daily_briefing, add_idea, search_ideas, delete_idea, search_web)}
 
 
 def run_tool(call):

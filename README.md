@@ -97,3 +97,7 @@ $plain = [System.Net.NetworkCredential]::new("", $sec).Password
 On the phone: install the **ntfy** app and subscribe to the same topic.
 
 Run the listener: `python ntfy_listener.py` (Ctrl+C stops it). Messages sent from the phone to that topic become ideas in Jarvis.
+
+## Web search
+
+`search_web(query)` uses the free DuckDuckGo Instant Answer API (no API key). The model can call it for facts outside your own tasks/ideas. Results may be empty for many queries — DuckDuckGo's instant-answer API only returns summaries for well-known topics.
